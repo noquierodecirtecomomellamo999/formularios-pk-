@@ -19,6 +19,7 @@ junto al programa), para que se pueda copiar o hacer copia de seguridad sin más
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -249,14 +250,29 @@ class Almacen:
             (base / "originales" / nombre_seguro).write_bytes(contenido)
             nombres.append(nombre_seguro)
         _escribir_json(base / "lote.json", {"id": lote, "fecha": datetime.now().isoformat(timespec="seconds"),
-                                            "archivos": nombres, "paginas": 0, "errores": 0, "procesado": False})
+                                            "archivos": nombres, "paginas": 0, "errores": 0, "procesado": False,
+                                            "sha1": [hashlib.sha1(c).hexdigest() for _, c in archivos]})
         return lote
+
+    def lote_con_archivo(self, id_: str, contenido: bytes) -> str | None:
+        """Lote en el que ya se subió exactamente este mismo archivo (o None)."""
+        buscado = hashlib.sha1(contenido).hexdigest()
+        for meta in self.lotes(id_):
+            huellas = meta.get("sha1")
+            if huellas is None:  # lotes de versiones anteriores
+                carpeta = self.ruta_lote(id_, meta["id"]) / "originales"
+                huellas = [hashlib.sha1(f.read_bytes()).hexdigest() for f in sorted(carpeta.iterdir())
+                           if f.is_file()] if carpeta.exists() else []
+            if buscado in huellas:
+                return meta["id"]
+        return None
 
     def guardar_lectura(self, id_: str, lote: str, paginas: list[ResultadoPagina]) -> None:
         base = self.ruta_lote(id_, lote)
         _escribir_json(base / "lectura.json", [p.to_dict() for p in paginas])
         meta = _leer_json(base / "lote.json", {})
-        meta.update(paginas=len(paginas), errores=sum(1 for p in paginas if p.error), procesado=True)
+        meta.update(paginas=len(paginas), errores=sum(1 for p in paginas if p.error),
+                    en_blanco=sum(1 for p in paginas if p.en_blanco), procesado=True)
         _escribir_json(base / "lote.json", meta)
 
     def lectura(self, id_: str, lote: str) -> list[ResultadoPagina]:
@@ -271,6 +287,7 @@ class Almacen:
         r.setdefault("campos", {})
         r.setdefault("textos", {})
         r.setdefault("descartados", [])
+        r.setdefault("contar_aparte", [])  # páginas que no son la misma hoja que otra con su mismo número
         return r
 
     def guardar_revisiones(self, id_: str, revisiones: dict) -> None:

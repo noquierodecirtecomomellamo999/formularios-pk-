@@ -37,6 +37,7 @@ GRAFICOS = {
     "quesito": "Quesito (tarta)",
     "barras": "Barras verticales",
     "barras_h": "Barras horizontales",
+    "apiladas": "Reparto de puntuaciones (barras apiladas)",
     "ninguno": "Sin gráfico",
 }
 

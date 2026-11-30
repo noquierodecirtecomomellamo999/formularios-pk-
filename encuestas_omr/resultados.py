@@ -4,16 +4,23 @@
   cuestionario (da igual el orden de escaneo).
 - Si se fotocopió un máster sin numerar, se juntan por orden dentro de cada lote:
   una página 1 empieza un cuestionario nuevo.
+- Si varias hojas distintas llevan el mismo número (se fotocopió una hoja numerada o se
+  volvió a imprimir el mismo PDF), cada una cuenta como un cuestionario distinto. Solo
+  se cuenta una vez una hoja cuando es la misma hoja de papel escaneada dos veces: se
+  reconoce porque las marcas son idénticas (cada persona hace las cruces a su manera).
 """
 
 from __future__ import annotations
 
+import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
+
 from .almacen import Almacen
-from .lector import ResultadoCampo, ResultadoPagina
+from .lector import TINTA_MARCA, TINTA_VACIA, ResultadoCampo, ResultadoPagina, trazo_a_matriz
 from .modelo import Encuesta
 
 
@@ -24,6 +31,11 @@ class RefPagina:
     resultado: ResultadoPagina
     hoja: int | None = None  # número de cuestionario (puede venir deducido de las páginas vecinas)
 
+    @property
+    def clave(self) -> str:
+        """Identifica la página escaneada: lote y posición ("L002-5")."""
+        return f"{self.lote}-{self.posicion + 1}"
+
 
 @dataclass
 class Cuestionario:
@@ -32,10 +44,30 @@ class Cuestionario:
     huella: str
     total_paginas: int
     paginas: dict[int, RefPagina] = field(default_factory=dict)
+    numero_repetido: bool = False  # hay otra hoja distinta con el mismo número impreso
 
     @property
     def faltan(self) -> list[int]:
         return [i for i in range(self.total_paginas) if i not in self.paginas]
+
+    @property
+    def nombre(self) -> str:
+        if not self.hoja:
+            return self.id
+        if self.numero_repetido:
+            primera = min(self.paginas.values(), key=lambda r: (r.lote, r.posicion))
+            return f"nº {self.hoja} (hoja {primera.clave})"
+        return f"nº {self.hoja}"
+
+
+@dataclass
+class Aviso:
+    """Algo que conviene saber al revisar, con las páginas a las que se refiere (para enseñarlas)."""
+
+    texto: str
+    tipo: str = ""  # "repetida" | "numero_repetido" | "faltan"
+    paginas: list[RefPagina] = field(default_factory=list)
+    clave: str = ""  # "repetida": página que se puede contar aparte si no es la misma hoja
 
 
 @dataclass
@@ -68,10 +100,11 @@ class Consolidado:
     cuestionarios: list[Cuestionario]
     respuestas: dict[str, dict[str, Respuesta]]
     errores: list[RefPagina]
-    avisos: list[str]
+    avisos: list[Aviso]
     dudas: list[ItemRevision]
     textos: list[ItemRevision]
     descartados: list[str]
+    en_blanco: list[RefPagina] = field(default_factory=list)
 
     @property
     def validos(self) -> list[Cuestionario]:
@@ -114,11 +147,80 @@ def _deducir_hojas(refs: list[RefPagina]) -> None:
                     break
 
 
-def agrupar(almacen: Almacen, encuesta_id: str) -> tuple[list[Cuestionario], list[RefPagina], list[str]]:
+def _correlacion(a: str, b: str) -> float:
+    x, y = trazo_a_matriz(a), trazo_a_matriz(b)
+    x, y = x - x.mean(), y - y.mean()
+    d = float(np.sqrt((x * x).sum() * (y * y).sum()))
+    return float((x * y).sum()) / d if d > 0 else 1.0
+
+
+def misma_hoja(a: ResultadoPagina, b: ResultadoPagina) -> bool:
+    """¿Son dos escaneos de la misma hoja de papel (y no dos hojas distintas con el mismo número)?
+
+    Dos personas pueden dar las mismas respuestas, pero no hacen las cruces igual: se comparan
+    las miniaturas de las marcas. Con lecturas antiguas, sin miniaturas, se compara la cantidad de
+    tinta de cada casilla, con más cautela.
+    """
+    if a.huella != b.huella or a.indice != b.indice:
+        return False
+    ca, cb = {c.clave: c for c in a.campos}, {c.clave: c for c in b.campos}
+    if ca.keys() != cb.keys():
+        return False
+    correlaciones, diferencias = [], []
+    for clave, x in ca.items():
+        y = cb[clave]
+        if x.estado == "ok" and y.estado == "ok" and sorted(x.seleccion) != sorted(y.seleccion):
+            return False
+        for i, (t1, t2) in enumerate(zip(x.tinta, y.tinta)):
+            if max(t1, t2) < TINTA_VACIA:
+                continue
+            if abs(t1 - t2) > TINTA_MARCA:  # una casilla marcada en una y vacía en la otra
+                return False
+            diferencias.append(abs(t1 - t2))
+            if i < len(x.trazos) and i < len(y.trazos) and x.trazos[i] and y.trazos[i]:
+                correlaciones.append(_correlacion(x.trazos[i], y.trazos[i]))
+    ta = {(t.pregunta, t.opcion): t for t in a.textos}
+    tb = {(t.pregunta, t.opcion): t for t in b.textos}
+    escritos = 0
+    for clave, x in ta.items():
+        y = tb.get(clave)
+        if y is None or x.escrito != y.escrito:
+            return False
+        if x.escrito:
+            escritos += 1
+            if not 0.7 <= (x.tinta + 1) / (y.tinta + 1) <= 1.43:
+                return False
+    if correlaciones:
+        return statistics.median(correlaciones) >= 0.93 and min(correlaciones) >= 0.75
+    if not diferencias:
+        return True  # sin marcas ni escritura en ninguna de las dos: no hay nada que las distinga
+    return len(diferencias) >= 3 and max(diferencias) <= 0.05 and statistics.fmean(diferencias) <= 0.02
+
+
+@dataclass
+class _Tanda:
+    """Páginas seguidas de un mismo número de cuestionario dentro de un lote (una hoja de papel)."""
+
+    hoja: int
+    huella: str
+    paginas: dict[int, RefPagina] = field(default_factory=dict)
+
+    @property
+    def primera(self) -> RefPagina:
+        return min(self.paginas.values(), key=lambda r: r.posicion)
+
+
+def agrupar(almacen: Almacen, encuesta_id: str, contar_aparte: set[str] | frozenset = frozenset()
+            ) -> tuple[list[Cuestionario], list[RefPagina], list[Aviso], list[RefPagina]]:
+    """Junta las páginas en cuestionarios. Devuelve (cuestionarios, páginas sin leer, avisos, páginas en blanco).
+
+    ``contar_aparte``: páginas que el usuario ha indicado que no son la misma hoja que otra con el
+    mismo número (aunque lo parezcan)."""
     refs = _paginas(almacen, encuesta_id)
     _deducir_hojas(refs)
     errores = [r for r in refs if r.resultado.error]
-    avisos: list[str] = []
+    en_blanco = [r for r in refs if r.resultado.en_blanco]
+    avisos: list[Aviso] = []
     total_paginas: dict[str, int] = {}
 
     def paginas_de(huella: str) -> int:
@@ -127,39 +229,89 @@ def agrupar(almacen: Almacen, encuesta_id: str) -> tuple[list[Cuestionario], lis
             total_paginas[huella] = len(m.paginas) if m else 1
         return total_paginas[huella]
 
-    numerados: dict[int, Cuestionario] = {}
-    orden: list[Cuestionario] = []
+    # 1) Recorrido en el orden de escaneo: tandas numeradas y cuestionarios sin numerar
+    elementos: list[Cuestionario | _Tanda] = []
+    tanda_actual: dict[tuple[str, int], _Tanda] = {}
     actual: Cuestionario | None = None
     contador: dict[str, int] = defaultdict(int)
     for r in refs:
-        if r.resultado.error:
-            continue
         res, indice = r.resultado, r.resultado.indice
+        if res.error or res.en_blanco or indice is None:
+            continue
         if r.hoja:
-            c = numerados.get(r.hoja)
-            if c is None:
-                c = Cuestionario(f"N{r.hoja:04d}", r.hoja, res.huella, paginas_de(res.huella))
-                numerados[r.hoja] = c
-                orden.append(c)
-            if indice in c.paginas:
-                avisos.append(f"La página {indice + 1} del cuestionario nº {r.hoja} está escaneada dos veces "
-                              f"({c.paginas[indice].resultado.origen} y {res.origen}); se usa la primera.")
-                continue
-            c.paginas[indice] = r
+            t = tanda_actual.get((r.lote, r.hoja))
+            # Una página que ya está en la tanda empieza otra hoja con el mismo número
+            if t is None or indice in t.paginas or t.huella != res.huella:
+                t = _Tanda(r.hoja, res.huella)
+                tanda_actual[(r.lote, r.hoja)] = t
+                elementos.append(t)
+            t.paginas[indice] = r
             continue
         # Sin numerar: por orden dentro del lote
-        nuevo = (actual is None or actual.hoja is not None or actual.paginas.get(min(actual.paginas)).lote != r.lote
+        nuevo = (actual is None or actual.paginas.get(min(actual.paginas)).lote != r.lote
                  or actual.huella != res.huella or indice in actual.paginas or indice < max(actual.paginas))
         if nuevo:
             contador[r.lote] += 1
             actual = Cuestionario(f"{r.lote}-{contador[r.lote]:03d}", None, res.huella, paginas_de(res.huella))
-            orden.append(actual)
+            elementos.append(actual)
         actual.paginas[indice] = r
+
+    # 2) Las tandas con el mismo número se juntan si son la misma hoja escaneada otra vez o si
+    #    completan las páginas que le faltaban a un cuestionario; si no, son otro cuestionario.
+    orden: list[Cuestionario] = []
+    por_numero: dict[int, list[Cuestionario]] = defaultdict(list)
+    for el in elementos:
+        if isinstance(el, Cuestionario):
+            orden.append(el)
+            continue
+        t = el
+        candidatos = [c for c in por_numero[t.hoja] if c.huella == t.huella]
+        destino = None
+        if t.primera.clave not in contar_aparte:
+            for c in candidatos:
+                comunes = t.paginas.keys() & c.paginas.keys()
+                if comunes and all(misma_hoja(t.paginas[i].resultado, c.paginas[i].resultado) for i in comunes):
+                    destino = c
+                    break
+        if destino is None:
+            destino = next((c for c in candidatos if not t.paginas.keys() & c.paginas.keys()), None)
+        if destino is None:
+            otros = por_numero[t.hoja]
+            cid = f"N{t.hoja:04d}" if not otros else f"N{t.hoja:04d}-{t.primera.clave}"
+            destino = Cuestionario(cid, t.hoja, t.huella, paginas_de(t.huella), numero_repetido=bool(otros))
+            if otros:
+                otros[0].numero_repetido = True
+            otros.append(destino)
+            orden.append(destino)
+        repetidas = []
+        for indice, r in sorted(t.paginas.items()):
+            ya = destino.paginas.get(indice)
+            if ya is None:
+                destino.paginas[indice] = r
+            else:
+                repetidas.append((indice, ya, r))
+        if repetidas:
+            _, ya, r = repetidas[0]
+            numeros = ", ".join(str(i + 1) for i, _, _ in repetidas)
+            una = len(repetidas) == 1
+            avisos.append(Aviso(
+                f"{'La página' if una else 'Las páginas'} {numeros} del cuestionario {destino.nombre} "
+                f"{'está escaneada' if una else 'están escaneadas'} dos veces ({ya.resultado.origen} y "
+                f"{r.resultado.origen}{'' if una else '…'}): es la misma hoja de papel y se cuenta una sola vez.",
+                "repetida", [ya, r], t.primera.clave))
+
+    for numero, lista in sorted(por_numero.items()):
+        if len(lista) > 1:
+            avisos.append(Aviso(
+                f"El número {numero} aparece en {len(lista)} hojas distintas (¿se fotocopió una hoja numerada o "
+                f"se imprimió dos veces el mismo PDF?). Cada hoja se cuenta como un cuestionario distinto.",
+                "numero_repetido", [min(c.paginas.values(), key=lambda r: (r.lote, r.posicion)) for c in lista]))
     for c in orden:
         if c.faltan:
-            nombre = f"nº {c.hoja}" if c.hoja else c.id
-            avisos.append(f"Al cuestionario {nombre} le faltan páginas: {', '.join(str(i + 1) for i in c.faltan)}.")
-    return orden, errores, avisos
+            avisos.append(Aviso(f"Al cuestionario {c.nombre} le faltan páginas: "
+                                f"{', '.join(str(i + 1) for i in c.faltan)}.", "faltan",
+                                [c.paginas[i] for i in sorted(c.paginas)]))
+    return orden, errores, avisos, en_blanco
 
 
 # --------------------------------------------------------------------------- respuestas
@@ -245,7 +397,7 @@ def _numero(cifras: list[list[int]]) -> int | None:
 def consolidar(almacen: Almacen, encuesta_id: str, enc: Encuesta | None = None) -> Consolidado:
     enc = enc or almacen.cargar(encuesta_id)
     revisiones = almacen.revisiones(encuesta_id)
-    cuestionarios, errores, avisos = agrupar(almacen, encuesta_id)
+    cuestionarios, errores, avisos, en_blanco = agrupar(almacen, encuesta_id, set(revisiones["contar_aparte"]))
     maquetas: dict[str, dict[int, set[str]]] = {}
     respuestas: dict[str, dict[str, Respuesta]] = {}
     dudas: list[ItemRevision] = []
@@ -267,4 +419,5 @@ def consolidar(almacen: Almacen, encuesta_id: str, enc: Encuesta | None = None) 
                 if t.escrito:
                     textos.append(ItemRevision(c.id, t.pregunta, f"texto:{t.opcion}", ref, opcion=t.opcion,
                                                tipo_texto=t.tipo))
-    return Consolidado(cuestionarios, respuestas, errores, avisos, dudas, textos, list(revisiones["descartados"]))
+    return Consolidado(cuestionarios, respuestas, errores, avisos, dudas, textos, list(revisiones["descartados"]),
+                       en_blanco)

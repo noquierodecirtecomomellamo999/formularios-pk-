@@ -92,6 +92,8 @@ Los cambios se guardan solos.
 - **Copias numeradas** (recomendado). Cada cuestionario lleva su número en todas sus páginas. Así da igual el orden en que se escaneen y se detecta si falta alguna página. El número no identifica a la persona: la encuesta sigue siendo **anónima**.
 - **Hoja sin numerar** para fotocopiar. En ese caso hay que escanear cada cuestionario con sus páginas seguidas y en orden.
 
+No fotocopies una hoja numerada: todas las copias llevarían el mismo número. Si pasa, o si se vuelve a imprimir el mismo PDF, el programa cuenta cada hoja como un cuestionario distinto, siempre que estén escaneadas en orden, y lo avisa. Para una tanda nueva, genera un PDF nuevo: los números siguen.
+
 Imprime a **tamaño real (100 %)**, en papel blanco A4. Se puede imprimir a doble cara.
 
 ### 3. Leer escaneos
@@ -100,6 +102,13 @@ Imprime a **tamaño real (100 %)**, en papel blanco A4. Se puede imprimir a dobl
 - Escanea a **200 o 300 ppp**, en gris o blanco y negro, en un **PDF de varias páginas**.
 - También valen imágenes JPG, PNG o TIFF.
 - Si la hoja entra algo torcida o del revés, no pasa nada.
+- Se puede escanear a doble cara: las caras en blanco se ignoran.
+
+**Después de leer.** El programa dice cuántos cuestionarios nuevos ha añadido.
+- Si una hoja ya estaba escaneada, solo cuenta una vez. Lo reconoce porque las marcas son idénticas: cada persona hace las cruces a su manera.
+- Si se vuelve a subir el mismo archivo, no lo lee otra vez.
+- Las páginas que no se pueden leer aparecen con su imagen y el motivo.
+- Con «Volver a leer este lote» se leen de nuevo las hojas de un lote ya subido.
 
 **Probar sin imprimir.** En «Probar sin imprimir» puedes generar cuestionarios rellenados al azar para ver todo el proceso. Después borra ese lote de prueba.
 
@@ -114,11 +123,17 @@ Imprime a **tamaño real (100 %)**, en papel blanco A4. Se puede imprimir a dobl
 
 **Hojas que no deben contar.** Puedes descartar hojas de prueba o rellenadas por error.
 
+**Avisos.** En esta pestaña se ven, con sus imágenes:
+- las hojas escaneadas dos veces. Si en realidad son hojas distintas, se pueden contar aparte;
+- los números de cuestionario repetidos;
+- los cuestionarios a los que les faltan páginas.
+
 ### 5. Resultados e informe
 
 Para cada pregunta se muestra:
-- el gráfico: automático, quesito, barras verticales u horizontales;
-- la tabla «Respuesta · Personas · Porcentaje»;
+- cuántas personas responden y sobre cuántas se calculan los porcentajes. Si responden menos de 10, se avisa: con 3 personas, cada una es un 33 %;
+- el gráfico: automático, quesito, barras verticales u horizontales. En las tablas de valoración, el reparto de puntuaciones de cada aspecto;
+- la tabla «Respuesta · Personas · Porcentaje», con el total que responde y las respuestas en blanco aparte;
 - la frase de **Resultado**, que puedes editar. Por ejemplo: «El 88 % elige «Muy positivo» o «Bastante positivo». Un 8 % «Regular» y un 4 % «Negativo».»
 
 En las escalas salen la media, la mediana y el % que puntúa 8 o más; el umbral se puede cambiar.
@@ -128,6 +143,8 @@ En las escalas salen la media, la mediana y el % que puntúa 8 o más; el umbral
 **En la pestaña «Informe y exportación»**
 - Edita el título, la introducción, las conclusiones (salen propuestas automáticamente) y el texto final (lugar, fecha, firma).
 - Genera el **informe PDF** y el **Excel**.
+
+El informe empieza con un apartado **«Cómo leer este informe»**, que explica cómo se calcula cada dato.
 
 ## Consejos para que la lectura sea fiable
 

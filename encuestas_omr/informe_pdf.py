@@ -23,7 +23,8 @@ from PIL import Image as PILImage
 
 from . import fuentes, graficos
 from .almacen import Almacen
-from .analisis import ResumenPregunta, conclusiones_automaticas, num, pct, resumir
+from .analisis import (POCAS_RESPUESTAS, ResumenPregunta, aviso_pocas, conclusiones_automaticas, num, pct, resumir,
+                       texto_base)
 from .fuentes import CURSIVA, NEGRITA, NORMAL
 from .recortes import guardar_png, recorte_texto
 from .resultados import Consolidado, consolidar
@@ -34,6 +35,8 @@ AZUL = colors.HexColor("#1c5cab")
 GRIS_TABLA = colors.HexColor("#f0efec")
 LINEA = colors.HexColor("#c3c2b7")
 TINTA_2 = colors.HexColor("#52514e")
+AMBAR = colors.HexColor("#8a5a00")  # avisos (texto oscuro, legible al imprimir)
+ANCHO_UTIL = 174 * mm
 
 
 def _estilos():
@@ -51,6 +54,11 @@ def _estilos():
                                    spaceAfter=1.5 * mm),
         "resultado": ParagraphStyle("resultado", base, spaceBefore=1.5 * mm),
         "nota": ParagraphStyle("nota", base, fontName=CURSIVA, fontSize=8.5, leading=11, textColor=TINTA_2),
+        "base_dato": ParagraphStyle("base_dato", base, fontSize=8.5, leading=11, textColor=TINTA_2, spaceAfter=1.5 * mm),
+        "aviso": ParagraphStyle("aviso", base, fontName=NEGRITA, fontSize=8.5, leading=11, textColor=AMBAR,
+                                spaceAfter=1.5 * mm),
+        "leer": ParagraphStyle("leer", base, fontSize=8.8, leading=11.8, leftIndent=10, firstLineIndent=-8,
+                               spaceAfter=0.8 * mm),
         "celda": ParagraphStyle("celda", base, fontSize=9, leading=11.5),
         "celda_n": ParagraphStyle("celda_n", base, fontName=NEGRITA, fontSize=9, leading=11.5),
     }
@@ -100,7 +108,8 @@ class _CanvasNumerado(canvas_mod.Canvas):
         super().save()
 
 
-def _tabla(filas: list[list], anchos: list[float], cabecera: bool = True) -> Table:
+def _tabla(filas: list[list], anchos: list[float], cabecera: bool = True, totales: int = 0) -> Table:
+    """``totales``: número de filas finales de resumen (total, sin respuesta), separadas con una línea."""
     t = Table(filas, colWidths=anchos, hAlign="LEFT", repeatRows=1 if cabecera else 0)
     estilo = [
         ("FONTNAME", (0, 0), (-1, -1), NORMAL),
@@ -114,50 +123,141 @@ def _tabla(filas: list[list], anchos: list[float], cabecera: bool = True) -> Tab
     if cabecera:
         estilo += [("FONTNAME", (0, 0), (-1, 0), NEGRITA), ("BACKGROUND", (0, 0), (-1, 0), GRIS_TABLA),
                    ("LINEBELOW", (0, 0), (-1, 0), 0.8, TINTA_2)]
+    if totales:
+        estilo += [("LINEABOVE", (0, -totales), (-1, -totales), 0.8, TINTA_2),
+                   ("TEXTCOLOR", (0, -totales), (-1, -1), TINTA_2)]
     t.setStyle(TableStyle(estilo))
     return t
 
 
-def _tabla_pregunta(r: ResumenPregunta, est) -> Table | None:
+def _cabecera(textos: list[str], est, alineaciones: list[int] | None = None) -> list[Paragraph]:
+    """Celdas de cabecera que pueden partirse en dos líneas (sin montarse unas sobre otras)."""
+    res = []
+    for k, t in enumerate(textos):
+        estilo = ParagraphStyle(f"cab{k}", est["celda_n"], fontSize=8.5, leading=10,
+                                alignment=(alineaciones[k] if alineaciones else (0 if k == 0 else 2)))
+        res.append(Paragraph(escape(t), estilo))
+    return res
+
+
+def _tabla_pregunta(r: ResumenPregunta, est, colores: list[str] | None = None, ancho: float = 164 * mm) -> list:
+    """Tablas de una pregunta: cada respuesta con su número de personas y porcentaje, y debajo el total
+    sobre el que se calculan los porcentajes y las respuestas en blanco (que no cuentan).
+
+    ``colores``: color de cada opción en el quesito de al lado (la tabla hace de leyenda)."""
     e = r.elemento
+    celda, celda_n = est["celda"], est["celda_n"]
+    gris = ParagraphStyle("gris", celda, fontName=CURSIVA, textColor=TINTA_2)
     if e.tipo in ("unica", "multiple"):
         maximo = max((f.n for f in r.tabla), default=0)
-        filas = [["Respuesta", "Personas", "Porcentaje"]]
+        muestra = [""] if colores else []
+        filas = [muestra + _cabecera(["Respuesta", "Personas", "% de quienes responden"], est)]
         for f in r.tabla:
-            estilo = est["celda_n"] if f.n == maximo and maximo > 0 else est["celda"]
-            filas.append([Paragraph(escape(f.etiqueta), estilo), str(f.n), pct(f.pct)])
+            estilo = celda_n if f.n == maximo and maximo > 0 else celda
+            filas.append(muestra + [Paragraph(escape(f.etiqueta), estilo), str(f.n), pct(f.pct)])
+        totales = 1
+        if e.tipo == "unica":
+            filas.append(muestra + [Paragraph("Total que responde", celda_n), str(r.n_validas),
+                                    "100 %" if r.n_validas else ""])
+        else:
+            filas.append(muestra + [Paragraph("Personas que responden (pueden marcar varias)", celda_n),
+                                    str(r.n_validas), ""])
         if r.n_blanco:
-            filas.append([Paragraph("<i>Sin respuesta</i>", est["celda"]), str(r.n_blanco), ""])
-        return _tabla(filas, [100 * mm, 28 * mm, 30 * mm])
+            filas.append(muestra + [Paragraph("Sin respuesta (no cuenta en los %)", gris), str(r.n_blanco), ""])
+            totales += 1
+        anchos = [ancho - 52 * mm, 22 * mm, 30 * mm]
+        if colores:
+            anchos = [4 * mm, anchos[0] - 4 * mm] + anchos[1:]
+        t = _tabla(filas, anchos, totales=totales)
+        if colores:
+            estilo = [("LEFTPADDING", (0, 0), (0, -1), 0), ("RIGHTPADDING", (0, 0), (0, -1), 0)]
+            for k, c in enumerate(colores[:len(r.tabla)]):
+                if r.tabla[k].n:
+                    estilo += [("BACKGROUND", (0, k + 1), (0, k + 1), colors.HexColor(c)),
+                               ("LINEBELOW", (0, k + 1), (0, k + 1), 1.5, colors.white)]
+            t.setStyle(TableStyle(estilo))
+        return [t]
     if e.tipo == "escala":
         u = r.umbral
         multi = len(r.filas) > 1
-        cab = (["Aspecto"] if multi else []) + ["Media", "Mediana", f"% ≥ {num(u)}", "Respuestas"]
+        extras = " / ".join(e.extras)
+        cab = (["Aspecto"] if multi else []) + ["Media", "Mediana", f"% que puntúa {num(u)} o más", "Puntúan"]
         if e.extras:
-            cab.append(" / ".join(e.extras))
-        filas = [cab]
+            cab.append(extras)
+        cab.append("En blanco")
+        filas = [_cabecera(cab, est) if multi else _cabecera(cab, est, [2] * len(cab))]
         for f in r.filas:
-            fila = ([Paragraph(escape(f.etiqueta), est["celda"])] if multi else []) + [
+            fila = ([Paragraph(escape(f.etiqueta), celda)] if multi else []) + [
                 num(f.media), num(f.mediana), pct(f.pct_umbral), str(f.n)]
             if e.extras:
                 fila.append(str(f.n_extras))
+            fila.append(str(f.n_blanco))
             filas.append(fila)
-        anchos = ([70 * mm] if multi else []) + [20 * mm, 20 * mm, 22 * mm, 24 * mm] + ([22 * mm] if e.extras else [])
-        tabla = _tabla(filas, anchos)
-        if not multi:
-            # Distribución de puntuaciones, como en los informes habituales
-            dist = [["Puntuación", "Personas", "Porcentaje"]] + [[d.etiqueta, str(d.n), pct(d.pct)]
-                                                                 for d in r.filas[0].distribucion if d.n]
-            return [tabla, Spacer(1, 2 * mm), _tabla(dist, [40 * mm, 28 * mm, 30 * mm])]
-        return tabla
+        anchos = [16 * mm, 20 * mm, 26 * mm, 19 * mm] + ([20 * mm] if e.extras else []) + [19 * mm]
+        if multi:
+            anchos = [ANCHO_UTIL - sum(anchos)] + anchos
+        piezas = [_tabla(filas, anchos)]
+        etiquetas = list(e.valores) + list(e.extras)
+        if multi:
+            # Reparto completo: cuántas personas dan cada puntuación en cada aspecto
+            cab = _cabecera(["Personas que dan cada puntuación"] + etiquetas, est, [0] + [1] * len(etiquetas))
+            filas = [cab] + [[Paragraph(escape(f.etiqueta), celda)] + [str(d.n) if d.n else "·" for d in f.distribucion]
+                             for f in r.filas]
+            nval = len(e.valores)
+            col_valor = min(12 * mm, (ANCHO_UTIL - 58 * mm - 16 * mm * len(e.extras)) / nval)
+            anchos = [col_valor] * nval + [16 * mm] * len(e.extras)
+            t = _tabla(filas, [ANCHO_UTIL - sum(anchos)] + anchos)
+            t.setStyle(TableStyle([("ALIGN", (1, 0), (-1, -1), "CENTER")]))
+            piezas += [Spacer(1, 2 * mm), t]
+        else:
+            f = r.filas[0]
+            nval = len(e.valores)
+            dist = [_cabecera(["Puntuación", "Personas", "% de quienes puntúan"], est)]
+            for k, d in enumerate(f.distribucion):
+                if k < nval:
+                    dist.append([d.etiqueta, str(d.n), pct(100 * d.n / f.n) if f.n else "–"])
+            dist.append([Paragraph("Total que puntúa", celda_n), str(f.n), "100 %" if f.n else ""])
+            totales = 1
+            for k, d in enumerate(f.distribucion[nval:]):
+                dist.append([Paragraph(f"{escape(d.etiqueta)} (no cuenta en la media)", gris), str(d.n), ""])
+                totales += 1
+            if f.n_blanco:
+                dist.append([Paragraph("Sin respuesta (no cuenta en la media)", gris), str(f.n_blanco), ""])
+                totales += 1
+            piezas += [Spacer(1, 2 * mm), _tabla(dist, [62 * mm, 24 * mm, 32 * mm], totales=totales)]
+        return piezas
     if e.tipo == "numero" and r.numeros:
         import statistics
 
-        filas = [["Respuestas", "Media", "Mediana", "Mínimo", "Máximo"],
+        filas = [["Responden", "Media", "Mediana", "Mínimo", "Máximo"],
                  [str(len(r.numeros)), num(statistics.fmean(r.numeros), 1), num(statistics.median(r.numeros), 1),
                   str(min(r.numeros)), str(max(r.numeros))]]
-        return _tabla(filas, [28 * mm] * 5)
-    return None
+        return [_tabla(filas, [28 * mm] * 5)]
+    return []
+
+
+def _como_leer(enc, est) -> list:
+    """Explicación de cómo se calculan los datos del informe."""
+    tipos = {e.tipo for e in enc.preguntas}
+    puntos = [
+        "<b>Personas</b>: cuántas personas eligen cada respuesta.",
+        "<b>Porcentajes</b>: se calculan sobre las personas que <b>responden</b> a cada pregunta, no sobre el "
+        "total de cuestionarios. Quien deja una pregunta en blanco aparece aparte, como «Sin respuesta», y no "
+        "cuenta en los porcentajes. Debajo de cada pregunta se indica cuántas personas responden.",
+    ]
+    if "multiple" in tipos:
+        puntos.append("En las preguntas en las que se pueden marcar <b>varias opciones</b>, cada porcentaje es "
+                      "la parte de las personas que marca esa opción, así que la suma pasa de 100.")
+    if "escala" in tipos:
+        puntos.append("<b>Puntuaciones</b>: la <b>media</b> es el promedio de las puntuaciones; la <b>mediana</b> "
+                      "es la del medio (la mitad de las personas puntúa eso o más); también se da el porcentaje "
+                      "que puntúa alto y cuántas personas dan cada puntuación. Las respuestas como «No usa» no "
+                      "cuentan en la media.")
+    puntos.append(f"Con <b>menos de {POCAS_RESPUESTAS} respuestas</b> cada persona pesa mucho en los porcentajes "
+                  "(con 3 personas, cada una es un 33 %): se avisa en la pregunta y conviene leer esos datos "
+                  "con cautela.")
+    return [_p("Cómo leer este informe", est["seccion"])] + [
+        Paragraph("•&nbsp;&nbsp;" + t, est["leer"]) for t in puntos]
 
 
 def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: dict | None = None,
@@ -185,6 +285,9 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
     revisadas = sum(1 for d in cons.dudas if cons.respuestas[d.cuestionario][d.pregunta].estado == "revisado")
     ficha = [["Cuestionarios analizados", str(len(cons.validos))],
              ["Fecha del informe", fecha_larga(date.today())]]
+    descartados = len(cons.cuestionarios) - len(cons.validos)
+    if descartados:
+        ficha.append(["Cuestionarios descartados (no cuentan)", str(descartados)])
     if cons.errores:
         ficha.append(["Páginas escaneadas que no se pudieron leer", str(len(cons.errores))])
     if revisadas:
@@ -196,7 +299,7 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
                             ("FONTNAME", (1, 0), (1, -1), NEGRITA), ("BACKGROUND", (0, 0), (-1, -1), GRIS_TABLA),
                             ("LINEBELOW", (0, 0), (-1, -1), 0.6, colors.white),
                             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
-    historia += [tf, Spacer(1, 2 * mm)]
+    historia += [tf, Spacer(1, 2 * mm)] + _como_leer(enc, est) + [Spacer(1, 2 * mm)]
 
     textos_manuscritos = []
     pendientes: list = []
@@ -212,6 +315,12 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
         # para que nunca queden solos al final de una página.
         bloque = pendientes + [_p(e.etiqueta, est["pregunta"])]
         pendientes = []
+        base = texto_base(r)
+        if base:
+            bloque.append(_p(base, est["base_dato"]))
+        pocas = aviso_pocas(r)
+        if pocas:
+            bloque.append(_p(pocas, est["aviso"]))
         if e.tipo == "abierta":
             if r.textos:
                 bloque.append(ListFlowable([ListItem(_p(x, est["base"]), leftIndent=8) for x in r.textos],
@@ -221,7 +330,19 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
                 textos_manuscritos.append(e.id)
             historia.append(KeepTogether(bloque))
             continue
-        img = graficos.grafico(r, tmp / f"{e.id}.png", elegidos.get(e.id))
+        colores = graficos.quesito_compacto(r, elegidos.get(e.id))
+        if colores:
+            # Quesito pequeño a la izquierda y la tabla (que hace de leyenda) a la derecha
+            img = graficos.grafico(r, tmp / f"{e.id}.png", elegidos.get(e.id), leyenda=False)
+            lado = 50 * mm
+            junto = Table([[Image(str(img), width=lado, height=lado), _tabla_pregunta(r, est, colores, 118 * mm)]],
+                          colWidths=[lado + 4 * mm, 120 * mm], hAlign="LEFT")
+            junto.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                       ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+            bloque.append(junto)
+            img = None
+        else:
+            img = graficos.grafico(r, tmp / f"{e.id}.png", elegidos.get(e.id))
         if img:
             with PILImage.open(img) as im:
                 w, h = im.size
@@ -231,11 +352,8 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
                 ancho, alto = ancho * 95 * mm / alto, 95 * mm
             bloque.append(Image(str(img), width=ancho, height=alto, hAlign="LEFT"))
             bloque.append(Spacer(1, 2 * mm))
-        tabla = _tabla_pregunta(r, est)
-        if isinstance(tabla, list):
-            bloque += tabla
-        elif tabla is not None:
-            bloque.append(tabla)
+        if not colores:
+            bloque += _tabla_pregunta(r, est)
         bloque.append(Paragraph(f"<b>Resultado:</b> {escape(frases.get(e.id) or r.frase)}", est["resultado"]))
         if r.especifique:
             bloque.append(_p("Respuestas escritas: " + "; ".join(r.especifique), est["nota"]))

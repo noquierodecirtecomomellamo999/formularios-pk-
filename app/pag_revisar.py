@@ -62,6 +62,14 @@ def _guardar_texto(eid, cid, pregunta, opcion, clave_widget):
     alm.guardar_revisiones(eid, rev)
 
 
+def _contar_aparte(eid, clave):
+    alm = comun.almacen()
+    rev = alm.revisiones(eid)
+    if clave not in rev["contar_aparte"]:
+        rev["contar_aparte"].append(clave)
+    alm.guardar_revisiones(eid, rev)
+
+
 def _guardar_descartados(eid, clave_widget):
     alm = comun.almacen()
     rev = alm.revisiones(eid)
@@ -178,15 +186,58 @@ def _tab_textos(alm, eid, enc, cons):
 def _tab_errores(alm, eid, cons):
     if not cons.errores:
         st.success("Todas las páginas escaneadas se han leído.")
+    else:
+        st.caption("Estas páginas no se han podido leer. Lo habitual es volver a escanearlas (rectas, completas y "
+                   "sin tapar las esquinas) y subirlas otra vez. Pulsa «Ver entera» para verla en grande.")
+        for k, r in enumerate(cons.errores):
+            with st.container(border=True):
+                c1, c2 = st.columns([2, 3])
+                comun.pagina_escaneada(alm.ruta_lote(eid, r.lote) / r.resultado.imagen,
+                                       f"Lote {r.lote} · {r.resultado.origen}", f"{eid}:err:{k}", contenedor=c1)
+                c2.error(f"**Lote {r.lote} · {r.resultado.origen}**  \n{r.resultado.error}")
+    if cons.en_blanco:
+        st.divider()
+        st.caption(f"Además hay {len(cons.en_blanco)} páginas en blanco (los dorsos al escanear a doble cara). "
+                   "No son un error y no cuentan en los resultados.")
+        if st.toggle("Ver las páginas en blanco", key="rev_blancas"):
+            cols = st.columns(6)
+            for k, r in enumerate(cons.en_blanco):
+                datos = comun.miniatura(alm.ruta_lote(eid, r.lote) / r.resultado.imagen, 100)
+                if datos:
+                    cols[k % 6].image(datos, caption=f"{r.lote} · {r.resultado.origen.split(', ')[-1]}",
+                                      width="stretch")
+
+
+TITULOS_AVISO = {"repetida": "🔁 Hoja escaneada dos veces", "numero_repetido": "🔢 Número repetido",
+                 "faltan": "📄 Faltan páginas"}
+
+
+def _tab_avisos(alm, eid, cons):
+    if not cons.avisos:
+        st.success("No hay avisos.")
         return
-    st.caption("Estas páginas no se han podido leer. Lo habitual es volver a escanearlas (rectas, completas y sin "
-               "tapar las esquinas) y subirlas otra vez.")
-    for r in cons.errores:
-        c1, c2 = st.columns([1, 4])
-        ruta = alm.ruta_lote(eid, r.lote) / r.resultado.imagen
-        if r.resultado.imagen and ruta.exists():
-            c1.image(str(ruta), width=140)
-        c2.error(f"**Lote {r.lote} · {r.resultado.origen}**  \n{r.resultado.error}")
+    for k, a in enumerate(cons.avisos):
+        with st.container(border=True):
+            st.markdown(f"**{TITULOS_AVISO.get(a.tipo, 'Aviso')}**")
+            st.warning(a.texto)
+            if a.tipo == "repetida":
+                st.caption("Compara las dos páginas. Si en realidad son hojas distintas (dos personas que han "
+                           "marcado lo mismo), cuéntala aparte.")
+            elif a.tipo == "numero_repetido":
+                st.caption("Para la próxima vez: si vas a fotocopiar, imprime «una sola copia sin numerar»; si "
+                           "quieres copias numeradas, genera un PDF nuevo en «Imprimir» (los números siguen).")
+            muestra = a.paginas[:4]
+            if muestra:
+                cols = st.columns(4)
+                for j, ref in enumerate(muestra):
+                    comun.pagina_escaneada(alm.ruta_lote(eid, ref.lote) / ref.resultado.imagen,
+                                           f"Lote {ref.lote} · {ref.resultado.origen}", f"{eid}:av:{k}:{j}",
+                                           ancho=170, contenedor=cols[j])
+                if len(a.paginas) > len(muestra):
+                    st.caption(f"… y {len(a.paginas) - len(muestra)} hojas más.")
+            if a.tipo == "repetida" and a.clave:
+                st.button("No es la misma hoja: contarla como otro cuestionario", key=f"aparte:{eid}:{a.clave}",
+                          on_click=_contar_aparte, args=(eid, a.clave))
 
 
 def _tab_cuestionarios(alm, eid, enc, cons):
@@ -196,7 +247,8 @@ def _tab_cuestionarios(alm, eid, enc, cons):
     pendientes = {}
     for d in cons.dudas_pendientes:
         pendientes[d.cuestionario] = pendientes.get(d.cuestionario, 0) + 1
-    filas = [{"Cuestionario": c.id, "Nº impreso": c.hoja or "", "Páginas leídas": len(c.paginas),
+    filas = [{"Cuestionario": c.id, "Nº impreso": c.hoja or "",
+              "Nº repetido": "sí" if c.numero_repetido else "", "Páginas leídas": len(c.paginas),
               "Faltan páginas": ", ".join(str(i + 1) for i in c.faltan), "Dudas pendientes": pendientes.get(c.id, 0),
               "Lote": next(iter(c.paginas.values())).lote}
              for c in cons.cuestionarios]
@@ -213,7 +265,7 @@ def _tab_cuestionarios(alm, eid, enc, cons):
         for col, (indice, ref) in zip(cols, sorted(c.paginas.items())):
             ruta = alm.ruta_lote(eid, ref.lote) / ref.resultado.imagen
             if ruta.exists():
-                col.image(str(ruta), caption=f"Página {indice + 1} · {ref.resultado.origen}", width="stretch")
+                col.image(ruta.read_bytes(), caption=f"Página {indice + 1} · {ref.resultado.origen}", width="stretch")
 
 
 def pagina():
@@ -233,10 +285,11 @@ def pagina():
     c2.metric("Dudas pendientes", len(cons.dudas_pendientes))
     c3.metric("Textos escritos", len([t for t in cons.textos if t.cuestionario not in cons.descartados]))
     c4.metric("Páginas sin leer", len(cons.errores))
-    for aviso in cons.avisos:
-        st.warning(aviso)
-    t1, t2, t3, t4 = st.tabs([f"Dudas ({len(cons.dudas_pendientes)})", "Textos escritos a mano",
-                              f"Páginas sin leer ({len(cons.errores)})", "Cuestionarios"])
+    if cons.avisos:
+        st.warning(f"Hay {len(cons.avisos)} aviso(s) sobre las hojas escaneadas: míralos en la pestaña «Avisos».")
+    t1, t2, t3, t4, t5 = st.tabs([f"Dudas ({len(cons.dudas_pendientes)})", "Textos escritos a mano",
+                                  f"Páginas sin leer ({len(cons.errores)})", f"Avisos ({len(cons.avisos)})",
+                                  "Cuestionarios"])
     with t1:
         _tab_dudas(alm, eid, enc, cons)
     with t2:
@@ -244,4 +297,6 @@ def pagina():
     with t3:
         _tab_errores(alm, eid, cons)
     with t4:
+        _tab_avisos(alm, eid, cons)
+    with t5:
         _tab_cuestionarios(alm, eid, enc, cons)

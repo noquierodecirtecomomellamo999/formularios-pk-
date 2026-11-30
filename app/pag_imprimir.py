@@ -42,6 +42,8 @@ def pagina():
         st.caption(f"Se numerarán del **{desde}** al **{desde + n - 1}**. Con copias numeradas da igual el orden "
                    "en que se escaneen las hojas y se detecta si falta alguna página. El número no identifica a "
                    "la persona: la encuesta sigue siendo anónima.")
+        st.caption("⚠️ No fotocopies estas hojas: las fotocopias llevarían todas el mismo número. Para fotocopiar, "
+                   "elige «Una sola copia sin numerar».")
         hojas = list(range(desde, desde + int(n)))
     else:
         desde, hojas = 0, [0]
@@ -75,6 +77,9 @@ def pagina():
     impresiones = alm.impresiones(eid)
     if impresiones:
         st.subheader("Impresiones anteriores")
+        st.caption("Para una tanda nueva de cuestionarios, genera un PDF nuevo: si vuelves a imprimir uno de estos, "
+                   "los números se repiten (el programa lo detecta y cuenta cada hoja, pero es más claro no "
+                   "repetirlos).")
         for i, imp in enumerate(reversed(impresiones)):
             ruta = alm.ruta(eid) / "impresiones" / imp["archivo"]
             c1, c2 = st.columns([4, 1])

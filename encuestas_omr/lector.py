@@ -31,6 +31,7 @@ TINTA_VACIA = 0.045  # por debajo: casilla vacía
 TINTA_MARCA = 0.11  # por encima: casilla marcada con seguridad
 TINTA_RELLENO = 0.80  # por encima: casilla rellena (anulada si hay otra marcada)
 MIN_TINTA_TEXTO = 90  # píxeles de escritura (≈1,4 mm²) para considerar que hay algo escrito
+LADO_TRAZO = 12  # lado (px) de la miniatura de cada marca que se guarda para reconocer hojas repetidas
 
 DPI_LECTURA = 200
 _MARGEN_MEDIDA = (CASILLA_MM * PX_MM - MEDIDA_PX) / 2
@@ -52,6 +53,9 @@ class ResultadoCampo:
     motivo: str = ""
     anuladas: list[int] = field(default_factory=list)
     desplazamiento: tuple[int, int] = (0, 0)
+    # Miniatura de la marca de cada casilla con tinta ("" si está vacía). Sirve para saber si dos
+    # escaneos son la misma hoja de papel: cada persona hace las cruces a su manera.
+    trazos: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -74,6 +78,7 @@ class ResultadoPagina:
     marcadores: int = 0
     error: str = ""
     aviso: str = ""
+    en_blanco: bool = False  # cara sin imprimir (escaneo a doble cara): no es un error y no cuenta
     campos: list[ResultadoCampo] = field(default_factory=list)
     textos: list[ResultadoTexto] = field(default_factory=list)
 
@@ -220,6 +225,42 @@ def medir_tinta(pagina: np.ndarray, campo: dict, desp: tuple[int, int], umbral: 
     return valores
 
 
+def trazo_casilla(pagina: np.ndarray, x: int, y: int, desp: tuple[int, int]) -> str:
+    """Miniatura en gris (12×12, 16 niveles) del interior de una casilla, en hexadecimal."""
+    dx, dy = desp
+    recorte = pagina[y + dy: y + dy + MEDIDA_PX, x + dx: x + dx + MEDIDA_PX]
+    if recorte.shape != (MEDIDA_PX, MEDIDA_PX):
+        return ""
+    mini = cv2.resize(recorte, (LADO_TRAZO, LADO_TRAZO), interpolation=cv2.INTER_AREA)
+    return "".join("0123456789abcdef"[v >> 4] for v in mini.ravel())
+
+
+def trazo_a_matriz(trazo: str) -> np.ndarray:
+    return np.array([int(c, 16) for c in trazo], dtype=np.float32)
+
+
+def es_pagina_en_blanco(gris: np.ndarray) -> bool:
+    """¿Es una cara sin nada impreso ni escrito? (la parte de atrás en un escaneo a doble cara).
+
+    Cuenta los trazos claramente más oscuros que el papel, sin los bordes (sombras del escáner,
+    agujeros de archivador) ni las motas sueltas. Lo que se transparenta de la otra cara es mucho
+    más claro y no cuenta.
+    """
+    h, w = gris.shape[:2]
+    f = 830 / max(1, min(h, w))  # ≈ 100 ppp para un A4
+    img = cv2.resize(gris, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) if f < 1 else gris
+    h, w = img.shape[:2]
+    centro = img[int(h * 0.05): int(h * 0.95), int(w * 0.08): int(w * 0.92)]
+    if centro.size == 0:
+        return False
+    papel = float(np.percentile(centro, 75))
+    if papel < 120:  # hoja negra o tapa del escáner abierta: no es una página en blanco
+        return False
+    tinta = (centro < papel - 80).astype(np.uint8)
+    tinta = cv2.morphologyEx(tinta, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    return float(tinta.mean()) < 0.0003
+
+
 def corregir_fondo(tintas: dict[str, list[float]]) -> dict[str, list[float]]:
     """Resta el nivel de una casilla vacía típica de la página.
 
@@ -338,7 +379,11 @@ class Lector:
         normal, indice, n_marcas, error = enderezar(gris)
         res.marcadores, res.indice = n_marcas, indice
         if error:
-            res.error = error
+            if n_marcas == 0 and es_pagina_en_blanco(gris):
+                res.en_blanco = True
+                res.aviso = "Página en blanco: no se tiene en cuenta."
+            else:
+                res.error = error
             return res, None
         qr = leer_qr(normal)
         maqueta = None
@@ -375,9 +420,12 @@ class Lector:
             tinta = tintas[c["clave"]]
             omr = respuesta_omr.get(c["clave"], "")
             seleccion, estado, motivo, anuladas = decidir(c["tipo"], omr, tinta)
+            trazos = [trazo_casilla(normal, x, y, desp) if t >= TINTA_VACIA else ""
+                      for (x, y), t in zip(c["casillas"], tinta)]
             res.campos.append(ResultadoCampo(
                 clave=c["clave"], pregunta=c["pregunta"], tipo=c["tipo"], fila=c["fila"], omr=omr, tinta=tinta,
-                seleccion=seleccion, estado=estado, motivo=motivo, anuladas=anuladas, desplazamiento=desp))
+                seleccion=seleccion, estado=estado, motivo=motivo, anuladas=anuladas, desplazamiento=desp,
+                trazos=trazos))
         umbral_texto = papel * 0.82
         for z in pag.zonas:
             if z["tipo"] in ("texto_libre", "especifique"):

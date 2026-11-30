@@ -78,10 +78,12 @@ def _guardar(fig, ruta: Path) -> Path:
 
 
 # --------------------------------------------------------------------------- primitivas
-def quesito(etiquetas: list[str], valores: list[int], colores: list[str], ruta: Path, titulo: str = "") -> Path:
+def quesito(etiquetas: list[str], valores: list[int], colores: list[str], ruta: Path, titulo: str = "",
+            leyenda: bool = True) -> Path:
+    """``leyenda=False``: solo el círculo (en el informe, los colores se explican en la tabla de al lado)."""
     total = sum(valores)
     datos = [(e, v, c) for e, v, c in zip(etiquetas, valores, colores) if v > 0]
-    fig, ax = plt.subplots(figsize=(ANCHO_IN, 2.5))
+    fig, ax = plt.subplots(figsize=(ANCHO_IN, 2.5) if leyenda else (2.3, 2.3))
     cuñas, _ = ax.pie([v for _, v, _ in datos], colors=[c for _, _, c in datos], startangle=90, counterclock=False,
                       wedgeprops={"linewidth": 2, "edgecolor": "white"}, radius=1.0)
     # Porcentaje dentro de la porción solo si cabe y no choca con otro (de mayor a menor porción);
@@ -92,7 +94,8 @@ def quesito(etiquetas: list[str], valores: list[int], colores: list[str], ruta: 
         if p < 8:
             continue
         ang = math.radians((cuña.theta1 + cuña.theta2) / 2)
-        texto = ax.text(0.64 * math.cos(ang), 0.64 * math.sin(ang), pct(p), ha="center", va="center", fontsize=8,
+        radio = 0 if p > 99.9 else 0.64  # una sola porción: el número en el centro
+        texto = ax.text(radio * math.cos(ang), radio * math.sin(ang), pct(p), ha="center", va="center", fontsize=8,
                         color=_texto_sobre(c), fontweight="bold")
         etiquetas.append(texto)
     fig.canvas.draw()
@@ -104,10 +107,11 @@ def quesito(etiquetas: list[str], valores: list[int], colores: list[str], ruta: 
         else:
             colocadas.append(caja)
     ax.set_aspect("equal")
-    leyenda = [Patch(facecolor=c, edgecolor="none", label=f"{_corto(e)}  ·  {v} ({pct(100 * v / total)})")
-               for e, v, c in datos]
-    ax.legend(handles=leyenda, loc="center left", bbox_to_anchor=(1.05, 0.5), frameon=False, fontsize=9,
-              labelcolor=TINTA, handlelength=1.0, handleheight=1.0)
+    if leyenda:
+        elementos = [Patch(facecolor=c, edgecolor="none", label=f"{_corto(e)}  ·  {v} ({pct(100 * v / total)})")
+                     for e, v, c in datos]
+        ax.legend(handles=elementos, loc="center left", bbox_to_anchor=(1.05, 0.5), frameon=False, fontsize=9,
+                  labelcolor=TINTA, handlelength=1.0, handleheight=1.0)
     if titulo:
         ax.set_title(titulo, fontsize=9.5, color=TINTA, loc="left")
     return _guardar(fig, ruta)
@@ -186,6 +190,68 @@ def quesitos_multiples(titulos: list[str], series: list[tuple[list[str], list[in
     return _guardar(fig, ruta)
 
 
+def tramos_escala(puntos: list[float]) -> list[tuple[str, list[int]]]:
+    """Grupos de puntuaciones para el reparto: cada valor si son 5 o menos; si no, 4 tramos
+    (en una escala de 0 a 10: 0–4, 5–6, 7–8 y 9–10). Devuelve (etiqueta, índices de columna)."""
+    def etiqueta(ks):
+        a, b = puntos[ks[0]], puntos[ks[-1]]
+        return num(a) if a == b else f"{num(a)}–{num(b)}"
+
+    orden = sorted(range(len(puntos)), key=lambda k: puntos[k])
+    if len(orden) <= 5:
+        return [(etiqueta([k]), [k]) for k in orden]
+    if [puntos[k] for k in orden] == [float(v) for v in range(11)]:
+        cortes = [[0, 1, 2, 3, 4], [5, 6], [7, 8], [9, 10]]
+        return [(etiqueta([orden[i] for i in c]), [orden[i] for i in c]) for c in cortes]
+    grupos = [list(g) for g in _repartir(orden, 4)]
+    return [(etiqueta(g), g) for g in grupos]
+
+
+def _repartir(lista: list, partes: int) -> list[list]:
+    tam, resto = divmod(len(lista), partes)
+    res, i = [], 0
+    for k in range(partes):
+        n = tam + (1 if k < resto else 0)
+        res.append(lista[i:i + n])
+        i += n
+    return [g for g in res if g]
+
+
+def apiladas(etiquetas: list[str], repartos: list[list[int]], nombres_tramos: list[str], textos: list[str],
+             ruta: Path) -> Path:
+    """Una barra al 100 % por aspecto, dividida en tramos de puntuación (de bajo a alto)."""
+    n = len(etiquetas)
+    colores = list(reversed(RAMPAS[len(nombres_tramos)]))  # puntuaciones altas = azul oscuro
+    fig, ax = plt.subplots(figsize=(ANCHO_IN, 0.48 * n + 0.9))
+    y = list(range(n))[::-1]
+    for yy, reparto in zip(y, repartos):
+        total = sum(reparto)
+        izq = 0.0
+        for k, v in enumerate(reparto):
+            if not v:
+                continue
+            ancho = 100 * v / total
+            ax.barh(yy, ancho, left=izq, height=0.62, color=colores[k], edgecolor="white", linewidth=1)
+            if ancho >= 9:
+                ax.text(izq + ancho / 2, yy, pct(ancho).replace(" %", "%"), ha="center", va="center", fontsize=7.5,
+                        color=_texto_sobre(colores[k]))
+            izq += ancho
+    for yy, t in zip(y, textos):
+        ax.text(101.5, yy, t, va="center", ha="left", fontsize=8, color=TINTA)
+    ax.set_yticks(y)
+    ax.set_yticklabels([_corto(e, 40) for e in etiquetas], fontsize=9, color=TINTA)
+    ax.set_xlim(0, 100)
+    ax.set_xticks([0, 25, 50, 75, 100])
+    ax.set_xticklabels(["0 %", "25 %", "50 %", "75 %", "100 %"], fontsize=8)
+    ax.tick_params(axis="both", length=0)
+    ax.spines["bottom"].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    ax.legend(handles=[Patch(facecolor=c, label=t) for t, c in zip(nombres_tramos, colores)],
+              loc="lower left", bbox_to_anchor=(0, 1.0), ncol=len(nombres_tramos), frameon=False, fontsize=8,
+              handlelength=1.0, title="Puntuación", title_fontsize=8, alignment="left")
+    return _guardar(fig, ruta)
+
+
 # --------------------------------------------------------------------------- por pregunta
 def colores_opciones(r: ResumenPregunta) -> list[str] | None:
     """Colores por opción para un quesito, o None si no hay paleta adecuada (demasiadas opciones)."""
@@ -210,7 +276,18 @@ def _colores_escala(etiquetas_valor: list[str], puntos: list[float], n_extras: i
     return [colores.get(k, GRIS_EXTRA) for k in range(total)]
 
 
-def grafico(r: ResumenPregunta, ruta: Path, tipo: str | None = None) -> Path | None:
+def quesito_compacto(r: ResumenPregunta, tipo: str | None = None) -> list[str] | None:
+    """Colores por opción si la pregunta se dibuja como quesito sin leyenda junto a su tabla (informe)."""
+    e = r.elemento
+    if e.tipo != "unica" or r.n_validas == 0 or grafico_por_defecto(r, tipo) != "quesito":
+        return None
+    colores = colores_opciones(r)
+    if not colores or sum(1 for f in r.tabla if f.n) > 6:
+        return None
+    return colores
+
+
+def grafico(r: ResumenPregunta, ruta: Path, tipo: str | None = None, leyenda: bool = True) -> Path | None:
     """Genera el gráfico de una pregunta. Devuelve la ruta o None si no procede."""
     e = r.elemento
     tipo = grafico_por_defecto(r, tipo)
@@ -222,13 +299,21 @@ def grafico(r: ResumenPregunta, ruta: Path, tipo: str | None = None) -> Path | N
         textos = [f"{f.n} ({pct(f.pct)})" for f in r.tabla]
         colores = colores_opciones(r)
         if tipo == "quesito" and e.tipo == "unica" and colores and sum(1 for v in valores if v) <= 6:
-            return quesito(etiquetas, valores, colores, ruta)
+            return quesito(etiquetas, valores, colores, ruta, leyenda=leyenda)
         if tipo == "barras":
             return columnas(etiquetas, valores, textos, ruta, eje="Personas")
         return barras_h(etiquetas, valores, textos, ruta, eje="Personas")
     if e.tipo == "escala":
         puntos = e.puntuaciones()
         etq_cols = list(e.valores) + list(e.extras)
+        if tipo == "apiladas":
+            filas = [f for f in r.filas if f.n]
+            if not filas:
+                return None
+            tramos = tramos_escala(puntos)
+            repartos = [[sum(f.distribucion[k].n for k in ks) for _, ks in tramos] for f in filas]
+            textos = [f"media {num(f.media)} · n = {f.n}" for f in filas]
+            return apiladas([f.etiqueta for f in filas], repartos, [t for t, _ in tramos], textos, ruta)
         if len(r.filas) == 1 or tipo == "quesito":
             if tipo == "quesito":
                 series, titulos = [], []

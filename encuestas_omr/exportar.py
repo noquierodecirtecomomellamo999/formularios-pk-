@@ -9,7 +9,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .almacen import Almacen
-from .analisis import resumir
+from .analisis import resumir, texto_base
 from .resultados import consolidar
 
 
@@ -59,15 +59,17 @@ def tabla_resumen(resumenes) -> pd.DataFrame:
         if e.tipo in ("unica", "multiple"):
             for f in r.tabla:
                 filas.append({"Pregunta": preg, "Respuesta": f.etiqueta, "Personas": f.n,
-                              "Porcentaje": round(f.pct, 1) if f.pct is not None else None})
-            filas.append({"Pregunta": preg, "Respuesta": "(sin respuesta)", "Personas": r.n_blanco})
+                              "% de quienes responden": round(f.pct, 1) if f.pct is not None else None})
+            filas.append({"Pregunta": preg, "Respuesta": "TOTAL QUE RESPONDE", "Personas": r.n_validas,
+                          "% de quienes responden": 100 if e.tipo == "unica" and r.n_validas else None})
+            filas.append({"Pregunta": preg, "Respuesta": "(sin respuesta: no cuenta en los %)", "Personas": r.n_blanco})
         elif e.tipo == "escala":
             for fe in r.filas:
-                filas.append({"Pregunta": preg, "Respuesta": fe.etiqueta, "Personas": fe.n,
+                filas.append({"Pregunta": preg, "Respuesta": fe.etiqueta, "Personas que puntúan": fe.n,
                               "Media": round(fe.media, 2) if fe.media is not None else None,
                               "Mediana": fe.mediana,
                               "% ≥ umbral": round(fe.pct_umbral, 1) if fe.pct_umbral is not None else None,
-                              "No puntuables (No usa…)": fe.n_extras})
+                              "No puntuables (No usa…)": fe.n_extras, "En blanco": fe.n_blanco})
         elif e.tipo == "numero":
             filas.append({"Pregunta": preg, "Respuesta": "valores", "Personas": len(r.numeros),
                           "Media": round(sum(r.numeros) / len(r.numeros), 2) if r.numeros else None})
@@ -75,6 +77,7 @@ def tabla_resumen(resumenes) -> pd.DataFrame:
             filas.append({"Pregunta": preg, "Respuesta": "han escrito", "Personas": r.n_escritos})
         filas.append({"Pregunta": "", "Respuesta": "", "Resultado": ""})
         filas[-2]["Resultado"] = r.frase
+        filas[-2]["Base"] = texto_base(r)
     return pd.DataFrame(filas)
 
 
@@ -101,8 +104,11 @@ def exportar_excel(almacen: Almacen, encuesta_id: str, destino: Path) -> Path:
         tabla_respuestas(enc, cons).to_excel(w, sheet_name="Respuestas", index=False)
         errores = pd.DataFrame([{"Lote": r.lote, "Página": r.resultado.origen, "Problema": r.resultado.error}
                                 for r in cons.errores])
+        avisos = pd.DataFrame([{"Aviso": a.texto} for a in cons.avisos])
         if not errores.empty:
             errores.to_excel(w, sheet_name="Páginas no leídas", index=False)
+        if not avisos.empty:
+            avisos.to_excel(w, sheet_name="Avisos", index=False)
         for nombre in w.sheets:
             _formatear(w.sheets[nombre], 70 if nombre == "Resumen" else 40)
     return destino

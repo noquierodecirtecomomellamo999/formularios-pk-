@@ -9,7 +9,7 @@ import streamlit as st
 
 import comun
 from encuestas_omr import graficos
-from encuestas_omr.analisis import num, pct, resumir
+from encuestas_omr.analisis import aviso_pocas, num, pct, resumir, texto_base
 from encuestas_omr.exportar import exportar_excel
 from encuestas_omr.informe_pdf import generar_informe, textos_por_defecto
 from encuestas_omr.modelo import GRAFICOS
@@ -18,7 +18,7 @@ from encuestas_omr.resultados import consolidar
 OPCIONES_GRAFICO = {
     "unica": ["auto", "quesito", "barras", "barras_h", "ninguno"],
     "multiple": ["auto", "barras_h", "barras", "ninguno"],
-    "escala": ["auto", "barras_h", "barras", "quesito", "ninguno"],
+    "escala": ["auto", "apiladas", "barras_h", "barras", "quesito", "ninguno"],
     "numero": ["auto", "barras", "ninguno"],
 }
 NOMBRES_GRAFICO = {**GRAFICOS, "auto": "Automático"}
@@ -89,17 +89,21 @@ def _tabla(r) -> pd.DataFrame | None:
     e = r.elemento
     if e.tipo in ("unica", "multiple"):
         filas = [{"Respuesta": f.etiqueta, "Personas": f.n, "Porcentaje": pct(f.pct)} for f in r.tabla]
+        filas.append({"Respuesta": "TOTAL QUE RESPONDE" if e.tipo == "unica" else "PERSONAS QUE RESPONDEN",
+                      "Personas": r.n_validas, "Porcentaje": "100 %" if e.tipo == "unica" else ""})
         if r.n_blanco:
-            filas.append({"Respuesta": "(sin respuesta)", "Personas": r.n_blanco, "Porcentaje": ""})
+            filas.append({"Respuesta": "(sin respuesta: no cuenta en los %)", "Personas": r.n_blanco,
+                          "Porcentaje": ""})
         return pd.DataFrame(filas)
     if e.tipo == "escala":
         u = r.umbral
         filas = []
         for f in r.filas:
             fila = {"Aspecto": f.etiqueta or "Puntuación", "Media": num(f.media), "Mediana": num(f.mediana),
-                    f"% ≥ {num(u)}": pct(f.pct_umbral), "Respuestas": f.n}
+                    f"% ≥ {num(u)}": pct(f.pct_umbral), "Puntúan": f.n}
             if e.extras:
                 fila[" / ".join(e.extras)] = f.n_extras
+            fila["En blanco"] = f.n_blanco
             filas.append(fila)
         return pd.DataFrame(filas)
     if e.tipo == "numero" and r.numeros:
@@ -113,6 +117,10 @@ def _bloque_pregunta(alm, eid, r, frases_editadas):
     e = r.elemento
     with st.container(border=True):
         st.markdown(f"**{e.numero} {e.texto}**")
+        st.caption(texto_base(r))
+        pocas = aviso_pocas(r)
+        if pocas:
+            st.warning(pocas, icon="⚠️")
         if e.tipo == "abierta":
             st.write(r.frase)
             if r.textos:
@@ -156,8 +164,6 @@ def _bloque_pregunta(alm, eid, r, frases_editadas):
         st.text_area("Resultado (puedes editar la frase)", key=kfr, height=68, on_change=_guardar_frase,
                      args=(eid, e.id, kfr, r.frase))
         notas = []
-        if r.n_blanco:
-            notas.append(f"{r.n_blanco} sin respuesta")
         if r.n_dudosas:
             notas.append(f"⚠️ {r.n_dudosas} dudosa(s) sin revisar")
         if r.especifique:

@@ -109,3 +109,40 @@ def cache_png(clave: str, generar) -> bytes | None:
             cache.clear()
         cache[h] = generar()
     return cache[h]
+
+
+def miniatura(ruta: Path, ancho: int) -> bytes | None:
+    """Imagen reducida de una página escaneada (JPEG), guardada en la sesión."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return None
+
+    def generar():
+        from PIL import Image
+
+        with Image.open(ruta) as im:
+            im = im.convert("L")
+            im.thumbnail((ancho * 2, ancho * 3))  # el doble, para que se vea nítida en pantallas de alta densidad
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=85)
+            return buf.getvalue()
+
+    return cache_png(f"mini:{ruta}:{ruta.stat().st_mtime}:{ancho}", generar)
+
+
+@st.dialog("Página escaneada", width="large")
+def _dialogo_pagina(ruta: str, titulo: str):
+    st.caption(titulo)
+    st.image(Path(ruta).read_bytes(), width="stretch")
+
+
+def pagina_escaneada(ruta: Path, titulo: str, clave: str, ancho: int = 240, contenedor=None) -> None:
+    """Miniatura de una página escaneada con un botón para verla entera."""
+    c = contenedor or st
+    datos = miniatura(ruta, ancho)
+    if datos is None:
+        c.caption("(no hay imagen de esta página)")
+        return
+    c.image(datos, width=ancho, caption=titulo)
+    if c.button("🔍 Ver entera", key=f"ver:{clave}"):
+        _dialogo_pagina(str(ruta), titulo)

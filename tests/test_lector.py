@@ -66,9 +66,19 @@ def test_pagina_en_blanco_y_hoja_ajena(maqueta_ejemplo, tmp_path):
     for r in _leer_todo(m, imagenes, tmp_path):
         assert not r.error
         assert all(c.seleccion == [] and c.estado == "ok" for c in r.campos)
-    otra = (np.random.default_rng(0).integers(200, 255, (2339, 1654))).astype(np.uint8)
-    r = _leer_todo(m, [otra], tmp_path)[0]
-    assert r.error
+    # Dorso sin imprimir (escaneo a doble cara): no es un error, se ignora
+    dorso = (np.random.default_rng(0).integers(200, 255, (2339, 1654))).astype(np.uint8)
+    r = _leer_todo(m, [dorso], tmp_path)[0]
+    assert r.en_blanco and not r.error
+    # Una hoja con texto que no es de esta aplicación: error
+    import cv2
+
+    ajena = np.full((2339, 1654), 245, np.uint8)
+    for k in range(30):
+        cv2.putText(ajena, "Otro documento que no es un cuestionario", (150, 250 + 60 * k),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.2, 30, 2)
+    r = _leer_todo(m, [ajena], tmp_path)[0]
+    assert r.error and not r.en_blanco
 
 
 def test_textos_escritos_a_mano(maqueta_ejemplo, tmp_path):

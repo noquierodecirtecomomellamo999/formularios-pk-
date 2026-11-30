@@ -160,6 +160,8 @@ def contenido():
         "después <b>Descargar PDF</b> e imprímelo. Cada cuestionario lleva un número (no identifica a la "
         "persona: la encuesta sigue siendo anónima).",
         "Imprime a <b>tamaño real (100 %)</b> en folios blancos A4. Se puede imprimir a doble cara.",
+        "<b>No fotocopies</b> las hojas numeradas (todas las copias llevarían el mismo número). Para fotocopiar, "
+        "elige <b>Una sola copia sin numerar</b>. Para otra tanda, genera un PDF nuevo: los números siguen.",
     ])]))
     h.append(KeepTogether([p("Antes de repartir los cuestionarios", "h2"), recuadro([
         p("Explica a quien rellena:", "base"),
@@ -169,11 +171,12 @@ def contenido():
                   "<b>código QR</b>."])], colors.HexColor("#fff8e1"))]))
     h.append(KeepTogether([p("Paso 3 · Escanear y leer las hojas", "h2"), *vinetas([
         "Escanea todas las hojas rellenadas en un <b>PDF</b> (con la fotocopiadora o escáner: 200 o 300 ppp, en "
-        "gris o en blanco y negro). Si las copias están numeradas, el orden da igual.",
+        "gris o en blanco y negro). Si las copias están numeradas, el orden da igual. Se puede escanear a doble "
+        "cara: las caras en blanco se ignoran solas.",
         "En <b>3. Leer escaneos</b>, pulsa <b>Upload</b> (subir), elige el PDF y pulsa <b>Leer</b>. "
         "<b>No cambies de página hasta que termine</b> (unos segundos por hoja).",
-        "Si alguna hoja no se puede leer, el programa dice por qué (normalmente hay que volver a escanearla "
-        "recta y completa).",
+        "Al terminar, el programa dice cuántos <b>cuestionarios nuevos</b> ha añadido. Si alguna hoja no se "
+        "puede leer, enseña su imagen y dice por qué (normalmente hay que volver a escanearla recta y completa).",
     ]), captura("4_leer.jpg", 135)]))
     h.append(KeepTogether([p("Paso 4 · Revisar dudas", "h2"), *vinetas([
         "El programa enseña solo las respuestas que no ha podido leer con seguridad (dos casillas marcadas, una "
@@ -184,8 +187,9 @@ def contenido():
         "imagen al final del informe).",
     ]), captura("5_revisar.jpg", 135)]))
     h.append(KeepTogether([p("Paso 5 · Resultados e informe", "h2"), *vinetas([
-        "Para cada pregunta aparece el gráfico, la tabla (respuesta, personas y porcentaje) y la frase de "
-        "<b>Resultado</b>, que puedes retocar.",
+        "Para cada pregunta aparece cuántas personas responden, el gráfico, la tabla (respuesta, personas y "
+        "porcentaje) y la frase de <b>Resultado</b>, que puedes retocar. Los porcentajes se calculan sobre las "
+        "personas que responden; con menos de 10 respuestas se avisa de que hay que tomarlos con cautela.",
         "Puedes elegir el tipo de gráfico (quesito o barras) y qué respuestas cuentan como <b>favorables</b> "
         "(por ejemplo, «Muy bien» y «Bien»).",
     ]), captura("6_resultados.jpg", 135)]))
@@ -216,6 +220,9 @@ def contenido():
          "La hoja está cortada, muy torcida o no es de este programa. Vuelve a escanearla recta y completa."),
         ("Salen muchas dudas",
          "Comprueba que se marca con una X dentro de la casilla y que se escanea a 200 o 300 ppp."),
+        ("He subido hojas nuevas y no salen en los resultados",
+         "Mira en <b>Revisar dudas › Avisos</b>: si dice que una hoja está escaneada dos veces y no es así, pulsa "
+         "<b>No es la misma hoja</b>. Si las hojas nuevas son de otra encuesta, súbelas en esa encuesta."),
         ("Aviso «faltan páginas»",
          "Falta escanear alguna hoja de ese cuestionario: escanéala y súbela; el programa la junta sola."),
         ("Una hoja de prueba cuenta en los resultados",

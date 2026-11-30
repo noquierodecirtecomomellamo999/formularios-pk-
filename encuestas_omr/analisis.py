@@ -25,6 +25,19 @@ def pct(p: float | None) -> str:
     return f"{num(round(p, 1), 1)} %"
 
 
+POCAS_RESPUESTAS = 10  # con menos respuestas se avisa de que cada persona pesa mucho en los porcentajes
+
+
+def _v(n: int, singular: str, plural: str) -> str:
+    """Concordancia: _v(1, "responde", "responden")."""
+    return singular if n == 1 else plural
+
+
+def quienes(n: int, verbo: str = "responde", verbo_pl: str = "responden") -> str:
+    """'la única persona que responde' / 'las 11 personas que responden'."""
+    return f"la única persona que {verbo}" if n == 1 else f"las {n} personas que {verbo_pl}"
+
+
 def _lista_y(items: list[str]) -> str:
     if len(items) <= 1:
         return "".join(items)
@@ -160,43 +173,114 @@ def _resumir_escala(e: Elemento, respuestas, umbral) -> list[ResumenFilaEscala]:
     return filas
 
 
+# --------------------------------------------------------------------------- base de cada dato
+def texto_base(r: ResumenPregunta) -> str:
+    """Cuántas personas responden y sobre cuántas se calcula cada dato (qué mide cada porcentaje)."""
+    e = r.elemento
+    total = r.n_total
+    if total == 0:
+        return "Ningún cuestionario leído incluye esta pregunta."
+    if e.tipo in ("unica", "multiple", "numero"):
+        if r.n_validas == total:
+            txt = f"Responden las {total} personas." if total > 1 else "Responde la única persona encuestada."
+        else:
+            txt = (f"{_v(r.n_validas, 'Responde', 'Responden')} {r.n_validas} de {total} personas "
+                   f"({r.n_blanco} sin respuesta).")
+        if e.tipo == "unica" and r.n_validas:
+            txt += f" Los porcentajes se calculan sobre {quienes(r.n_validas)}."
+        if e.tipo == "multiple" and r.n_validas:
+            txt += (f" Los porcentajes se calculan sobre {quienes(r.n_validas)}; como cada persona puede marcar "
+                    "varias opciones, no suman 100.")
+        return txt
+    if e.tipo == "escala":
+        p = e.puntuaciones()
+        rango = f"Escala de {num(p[0])} a {num(p[-1])}" if p else "Escala"
+        extras = " / ".join(f"«{x}»" for x in e.extras)
+        if len(r.filas) == 1:
+            f = r.filas[0]
+            partes = [f"{_v(f.n, 'Puntúa', 'Puntúan')} {f.n} de {total} personas"]
+            if f.n_extras:
+                partes.append(f"{f.n_extras} {_v(f.n_extras, 'marca', 'marcan')} {extras}")
+            if f.n_blanco:
+                partes.append(f"{f.n_blanco} sin respuesta")
+            if not f.n:
+                return ", ".join(partes) + "."
+            return (", ".join(partes) + f". {rango}: la media y los porcentajes se calculan sobre "
+                    f"{quienes(f.n, 'puntúa', 'puntúan')}.")
+        txt = (f"{total} cuestionarios. {rango}. En cada aspecto, la media y los porcentajes se calculan sobre "
+               "las personas que lo puntúan (columna «Puntúan»)")
+        txt += f"; {extras} y las respuestas en blanco no cuentan." if e.extras else "; las respuestas en blanco no cuentan."
+        return txt
+    if e.tipo == "abierta":
+        return f"{_v(r.n_escritos, 'Escribe', 'Escriben')} algo {r.n_escritos} de {total} personas."
+    return ""
+
+
+def aviso_pocas(r: ResumenPregunta) -> str:
+    """Advertencia cuando hay tan pocas respuestas que cada persona cambia mucho los porcentajes."""
+    e = r.elemento
+    if e.tipo in ("abierta", "numero"):
+        return ""
+    n = max((f.n for f in r.filas), default=0) if e.tipo == "escala" else r.n_validas
+    if not 0 < n < POCAS_RESPUESTAS:
+        return ""
+    quien = "solo responde una persona" if n == 1 else f"solo responden {n} personas"
+    return (f"Pocas respuestas: {quien}. Cada persona supone un {pct(100 / n)}, así que los porcentajes "
+            "pueden cambiar mucho con unas pocas respuestas más.")
+
+
 # --------------------------------------------------------------------------- frases
+def _cuantas(f: Fila, base: int) -> str:
+    """'45,5 %, 5 de 11'."""
+    return f"{pct(f.pct)}, {f.n} de {base}"
+
+
 def frase_resultado(r: ResumenPregunta) -> tuple[str, str]:
-    """Frase de "Resultado:" para el informe y frase corta para las conclusiones."""
+    """Frase de "Resultado:" para el informe y frase corta para las conclusiones.
+
+    Las frases dicen siempre sobre cuántas personas se calcula el porcentaje: un «100 %» de 3
+    personas no es lo mismo que de 300.
+    """
     e = r.elemento
     if r.n_total == 0:
         return "No hay respuestas para esta pregunta.", ""
     if e.tipo in ("unica", "multiple") and r.n_validas == 0:
         return "Nadie ha respondido a esta pregunta.", ""
+    n = r.n_validas
     if e.tipo == "unica":
         con_datos = [f for f in r.tabla if f.n]
         if e.favorables:
             fav = [r.tabla[k] for k in e.favorables if k < len(r.tabla)]
-            p_fav = 100 * sum(f.n for f in fav) / r.n_validas
+            n_fav = sum(f.n for f in fav)
+            p_fav = 100 * n_fav / n
             nombres = _lista_y([f"«{f.nombre}»" for f in fav])
-            frase = f"El {pct(p_fav)} de las personas que responden elige {nombres}."
+            if n_fav == n:
+                frase = (f"La única persona que responde elige {nombres}." if n == 1 else
+                         f"Las {n} personas que responden eligen {nombres} (100 %).")
+            else:
+                frase = f"De {quienes(n)}, el {pct(p_fav)} ({n_fav}) elige {nombres}."
             resto = [f for f in con_datos if f not in fav]
             if resto:
-                partes = [f"un {pct(f.pct)} «{f.nombre}»" for f in resto]
+                partes = [f"un {pct(f.pct)} ({f.n}) «{f.nombre}»" for f in resto]
                 resto_txt = ", ".join(partes[:-1]) + " y " + partes[-1] if len(partes) > 1 else partes[0]
                 frase += " " + resto_txt[0].upper() + resto_txt[1:] + "."
-            else:
-                frase += " No hay ninguna otra respuesta."
-            destacado = f"{pct(p_fav)}: {nombres}"
-            return frase, destacado
+            return frase, f"{pct(p_fav)} ({n_fav} de {n}): {nombres}"
         orden = sorted(con_datos, key=lambda f: -f.n)
-        frase = f"La respuesta más frecuente es «{orden[0].nombre}» ({pct(orden[0].pct)})"
-        if len(orden) > 1:
-            frase += f", seguida de «{orden[1].nombre}» ({pct(orden[1].pct)})"
-        return frase + ".", f"{pct(orden[0].pct)}: «{orden[0].nombre}»"
+        if len(orden) == 1:
+            unica = orden[0]
+            frase = (f"La única persona que responde elige «{unica.nombre}»." if n == 1 else
+                     f"Las {n} personas que responden eligen «{unica.nombre}» (100 %).")
+            return frase, f"100 % ({n} de {n}): «{unica.nombre}»"
+        frase = f"De {quienes(n)}, la respuesta más frecuente es «{orden[0].nombre}» ({_cuantas(orden[0], n)})"
+        frase += f", seguida de «{orden[1].nombre}» ({_cuantas(orden[1], n)})"
+        return frase + ".", f"{pct(orden[0].pct)} ({orden[0].n} de {n}): «{orden[0].nombre}»"
     if e.tipo == "multiple":
         orden = sorted([f for f in r.tabla if f.n], key=lambda f: -f.n)
-        frase = (f"La opción más marcada es «{orden[0].nombre}» ({pct(orden[0].pct)} de las personas que "
-                 f"responden)")
+        frase = f"De {quienes(n)}, la opción más marcada es «{orden[0].nombre}» ({_cuantas(orden[0], n)})"
         if len(orden) > 1:
-            frase += f", seguida de «{orden[1].nombre}» ({pct(orden[1].pct)})"
+            frase += f", seguida de «{orden[1].nombre}» ({_cuantas(orden[1], n)})"
         frase += ". Cada persona puede marcar varias opciones, así que los porcentajes no suman 100."
-        return frase, f"{pct(orden[0].pct)}: «{orden[0].nombre}»"
+        return frase, f"{pct(orden[0].pct)} ({orden[0].n} de {n}): «{orden[0].nombre}»"
     if e.tipo == "escala":
         con_media = [f for f in r.filas if f.media is not None]
         if not con_media:
@@ -205,10 +289,11 @@ def frase_resultado(r: ResumenPregunta) -> tuple[str, str]:
         u = r.umbral
         if len(con_media) == 1:
             f = con_media[0]
-            frase = f"Puntuación media: {num(f.media)} sobre {num(maximo)}."
+            frase = f"Puntuación media: {num(f.media)} sobre {num(maximo)} ({quienes(f.n, 'puntúa', 'puntúan')})."
             if f.pct_umbral is not None:
-                frase += f" El {pct(f.pct_umbral)} puntúa {num(u)} o más."
-            return frase, f"media {num(f.media)} sobre {num(maximo)}"
+                n_u = round(f.pct_umbral * f.n / 100)
+                frase += f" El {pct(f.pct_umbral)} ({n_u} de {f.n}) puntúa {num(u)} o más."
+            return frase, f"media {num(f.media)} sobre {num(maximo)} ({f.n} {_v(f.n, 'persona', 'personas')})"
         alta = max(con_media, key=lambda f: f.media)
         baja = min(con_media, key=lambda f: f.media)
         minimo = min(f.media for f in con_media)
@@ -216,15 +301,17 @@ def frase_resultado(r: ResumenPregunta) -> tuple[str, str]:
             frase = f"Todos los aspectos valorados obtienen una media de {num(u)} o más sobre {num(maximo)}. "
         else:
             frase = ""
-        frase += (f"La media más alta es la de «{alta.etiqueta}» ({num(alta.media)}) y la más baja la de "
-                  f"«{baja.etiqueta}» ({num(baja.media)}).")
+        frase += (f"La media más alta es la de «{alta.etiqueta}» ({num(alta.media)}, {alta.n} "
+                  f"{_v(alta.n, 'persona', 'personas')}) y la más baja la de «{baja.etiqueta}» ({num(baja.media)}, "
+                  f"{baja.n} {_v(baja.n, 'persona', 'personas')}).")
         return frase, f"medias entre {num(baja.media)} y {num(alta.media)} sobre {num(maximo)}"
     if e.tipo == "numero":
         if not r.numeros:
             return "Nadie ha respondido a esta pregunta.", ""
         m = statistics.fmean(r.numeros)
         frase = (f"Media: {num(m, 1)} (mínimo {min(r.numeros)}, máximo {max(r.numeros)}, "
-                 f"mediana {num(statistics.median(r.numeros), 1)}).")
+                 f"mediana {num(statistics.median(r.numeros), 1)}; {len(r.numeros)} "
+                 f"{_v(len(r.numeros), 'respuesta', 'respuestas')}).")
         return frase, f"media {num(m, 1)}"
     if e.tipo == "abierta":
         if not r.n_escritos:
@@ -255,7 +342,7 @@ def grafico_por_defecto(r: ResumenPregunta, elegido: str | None = None) -> str:
     if e.tipo == "multiple":
         return "barras_h"
     if e.tipo == "escala":
-        return "barras_h" if len(e.filas) > 1 else "barras"
+        return "apiladas" if len(e.filas) > 1 else "barras"
     if e.tipo == "numero":
         return "barras"
     return "ninguno"
