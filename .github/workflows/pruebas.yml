@@ -89,3 +89,11 @@ jobs:
           if (-not $ok) { throw "El programa no responde" }
           if (Select-String -Path iniciar.log -Pattern "Instalando" -Quiet) { throw "iniciar.bat ha vuelto a instalar sin hacer falta" }
           Write-Host "El programa se abre y responde"
+      - name: Cerrar el programa y volver a activar las rutas largas
+        if: always()
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" |
+            Where-Object { $_.CommandLine -like "*lanzador.py*" -or $_.CommandLine -like "*streamlit*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1
