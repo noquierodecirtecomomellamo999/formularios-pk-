@@ -7,7 +7,6 @@ escritos → conclusiones.
 from __future__ import annotations
 
 import tempfile
-from datetime import date
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -23,14 +22,12 @@ from PIL import Image as PILImage
 
 from . import fuentes, graficos
 from .almacen import Almacen
-from .analisis import (POCAS_RESPUESTAS, ResumenPregunta, aviso_pocas, conclusiones_automaticas, num, pct, resumir,
-                       texto_base)
+from .analisis import ResumenPregunta, aviso_pocas, aviso_pocas_global, num, pct, texto_base
+from .grupos import Filtro
+from .informe_datos import preparar, puntos_como_leer
 from .fuentes import CURSIVA, NEGRITA, NORMAL
 from .recortes import guardar_png, recorte_texto
-from .resultados import Consolidado, consolidar
 
-MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-         "noviembre", "diciembre"]
 AZUL = colors.HexColor("#1c5cab")
 GRIS_TABLA = colors.HexColor("#f0efec")
 LINEA = colors.HexColor("#c3c2b7")
@@ -66,24 +63,6 @@ def _estilos():
 
 def _p(texto: str, estilo) -> Paragraph:
     return Paragraph(escape(texto).replace("\n", "<br/>"), estilo)
-
-
-def fecha_larga(d: date) -> str:
-    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
-
-
-def textos_por_defecto(enc, cons: Consolidado, resumenes: list[ResumenPregunta]) -> dict:
-    hoy = date.today()
-    n = len(cons.validos)
-    programa = f" ({enc.subtitulo})" if enc.subtitulo else ""
-    return {
-        "titulo": f"{enc.titulo} — Resultados",
-        "introduccion": (f"Encuesta realizada en {MESES[hoy.month - 1]} de {hoy.year} a {n} "
-                         f"{'persona' if n == 1 else 'personas'}{programa}. {enc.introduccion}").strip(),
-        "conclusiones": conclusiones_automaticas(resumenes),
-        "cierre": "",
-        "incluir_recortes": True,
-    }
 
 
 class _CanvasNumerado(canvas_mod.Canvas):
@@ -236,39 +215,27 @@ def _tabla_pregunta(r: ResumenPregunta, est, colores: list[str] | None = None, a
     return []
 
 
-def _como_leer(enc, est) -> list:
+def _como_leer(enc, est, comparacion: bool = False) -> list:
     """Explicación de cómo se calculan los datos del informe."""
-    tipos = {e.tipo for e in enc.preguntas}
-    puntos = [
-        "<b>Personas</b>: cuántas personas eligen cada respuesta.",
-        "<b>Porcentajes</b>: se calculan sobre las personas que <b>responden</b> a cada pregunta, no sobre el "
-        "total de cuestionarios. Quien deja una pregunta en blanco aparece aparte, como «Sin respuesta», y no "
-        "cuenta en los porcentajes. Debajo de cada pregunta se indica cuántas personas responden.",
-    ]
-    if "multiple" in tipos:
-        puntos.append("En las preguntas en las que se pueden marcar <b>varias opciones</b>, cada porcentaje es "
-                      "la parte de las personas que marca esa opción, así que la suma pasa de 100.")
-    if "escala" in tipos:
-        puntos.append("<b>Puntuaciones</b>: la <b>media</b> es el promedio de las puntuaciones; la <b>mediana</b> "
-                      "es la del medio (la mitad de las personas puntúa eso o más); también se da el porcentaje "
-                      "que puntúa alto y cuántas personas dan cada puntuación. Las respuestas como «No usa» no "
-                      "cuentan en la media.")
-    puntos.append(f"Con <b>menos de {POCAS_RESPUESTAS} respuestas</b> cada persona pesa mucho en los porcentajes "
-                  "(con 3 personas, cada una es un 33 %): se avisa en la pregunta y conviene leer esos datos "
-                  "con cautela.")
     return [_p("Cómo leer este informe", est["seccion"])] + [
-        Paragraph("•&nbsp;&nbsp;" + t, est["leer"]) for t in puntos]
+        Paragraph("•&nbsp;&nbsp;" + t, est["leer"]) for t in puntos_como_leer(enc, comparacion)]
+
+
+def _tabla_comparacion(c, nombre: str, est) -> Table:
+    celda = ParagraphStyle("cmp", est["celda"], fontSize=8.5, leading=10.5)
+    filas = [_cabecera(["", "Ahora", nombre, "Diferencia"], est)]
+    for que, ahora, antes, dif in c.filas:
+        filas.append([Paragraph(escape(que), celda), ahora, antes, dif])
+    t = _tabla(filas, [62 * mm, 32 * mm, 38 * mm, 28 * mm])
+    t.setStyle(TableStyle([("FONTSIZE", (1, 1), (-1, -1), 8.5), ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#f7f6f3"))]))
+    return t
 
 
 def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: dict | None = None,
-                    graficos_elegidos: dict[str, str] | None = None) -> Path:
+                    graficos_elegidos: dict[str, str] | None = None, filtro: Filtro | None = None) -> Path:
     fuentes.registrar()
-    enc = almacen.cargar(encuesta_id)
-    cons = consolidar(almacen, encuesta_id, enc)
-    resumenes = resumir(enc, cons)
-    por_id = {r.elemento.id: r for r in resumenes}
-    t = textos_por_defecto(enc, cons, resumenes)
-    t.update({k: v for k, v in (textos or almacen.textos_informe(encuesta_id)).items() if v is not None})
+    datos = preparar(almacen, encuesta_id, textos, filtro)
+    enc, cons, t, por_id = datos.enc, datos.cons, datos.textos, datos.por_id
     elegidos = graficos_elegidos or {}
     frases = t.get("frases") or {}
     est = _estilos()
@@ -278,28 +245,23 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
     historia = [_p(t["titulo"], est["titulo"])]
     if enc.subtitulo:
         historia.append(_p(enc.subtitulo, est["subtitulo"]))
+    if cons.grupo:
+        historia.append(_p(f"Solo el grupo: {cons.grupo}", est["subtitulo"]))
     if t.get("introduccion"):
         historia += [_p(t["introduccion"], est["base"]), Spacer(1, 3 * mm)]
 
     # Ficha técnica
-    revisadas = sum(1 for d in cons.dudas if cons.respuestas[d.cuestionario][d.pregunta].estado == "revisado")
-    ficha = [["Cuestionarios analizados", str(len(cons.validos))],
-             ["Fecha del informe", fecha_larga(date.today())]]
-    descartados = len(cons.cuestionarios) - len(cons.validos)
-    if descartados:
-        ficha.append(["Cuestionarios descartados (no cuentan)", str(descartados)])
-    if cons.errores:
-        ficha.append(["Páginas escaneadas que no se pudieron leer", str(len(cons.errores))])
-    if revisadas:
-        ficha.append(["Respuestas comprobadas a mano", str(revisadas)])
-    if cons.dudas_pendientes:
-        ficha.append(["Respuestas dudosas sin revisar (se usa la lectura automática)", str(len(cons.dudas_pendientes))])
-    tf = Table(ficha, colWidths=[110 * mm, 50 * mm], hAlign="LEFT")
+    ficha = [[Paragraph(escape(a), est["celda"]), Paragraph(f"<b>{escape(b)}</b>", est["celda"])]
+             for a, b in datos.ficha]
+    tf = Table(ficha, colWidths=[90 * mm, 84 * mm], hAlign="LEFT")
     tf.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), NORMAL), ("FONTSIZE", (0, 0), (-1, -1), 9.5),
                             ("FONTNAME", (1, 0), (1, -1), NEGRITA), ("BACKGROUND", (0, 0), (-1, -1), GRIS_TABLA),
                             ("LINEBELOW", (0, 0), (-1, -1), 0.6, colors.white),
                             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
-    historia += [tf, Spacer(1, 2 * mm)] + _como_leer(enc, est) + [Spacer(1, 2 * mm)]
+    historia += [tf, Spacer(1, 2 * mm)]
+    if aviso_pocas_global(len(cons.validos)):
+        historia.append(_p(aviso_pocas_global(len(cons.validos)), est["aviso"]))
+    historia += _como_leer(enc, est, bool(datos.comparaciones)) + [Spacer(1, 2 * mm)]
 
     textos_manuscritos = []
     pendientes: list = []
@@ -318,7 +280,7 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
         base = texto_base(r)
         if base:
             bloque.append(_p(base, est["base_dato"]))
-        pocas = aviso_pocas(r)
+        pocas = aviso_pocas(r, len(cons.validos))
         if pocas:
             bloque.append(_p(pocas, est["aviso"]))
         if e.tipo == "abierta":
@@ -361,6 +323,10 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
             textos_manuscritos.append(e.id)
         if r.n_dudosas:
             bloque.append(_p(f"Incluye {r.n_dudosas} respuesta(s) dudosa(s) sin revisar.", est["nota"]))
+        c = datos.comparaciones.get(e.id)
+        if c:
+            bloque += [Spacer(1, 1.5 * mm), _tabla_comparacion(c, datos.nombre_comparacion, est),
+                       _p(c.frase, est["nota"])]
         historia.append(KeepTogether(bloque))
 
     historia += pendientes  # (por si la encuesta termina en un título)
@@ -390,6 +356,16 @@ def generar_informe(almacen: Almacen, encuesta_id: str, destino: Path, textos: d
                          _p("Recortes de los cuestionarios escaneados con texto escrito que no se ha transcrito.",
                             est["nota"]), Spacer(1, 3 * mm)] + recortes
 
+    evolucion = datos.evolucion()
+    if evolucion:
+        celda = ParagraphStyle("ev", est["celda"], fontSize=8.5, leading=10.5)
+        filas = [_cabecera(["Pregunta", "", "Ahora", datos.nombre_comparacion, "Diferencia"], est)]
+        filas += [[Paragraph(escape(p), celda), Paragraph(escape(q), celda), a, b, d] for p, q, a, b, d in evolucion]
+        te = _tabla(filas, [56 * mm, 34 * mm, 28 * mm, 32 * mm, 24 * mm])
+        te.setStyle(TableStyle([("FONTSIZE", (2, 1), (-1, -1), 8.5)]))
+        historia += [PageBreak(), _p(f"Evolución respecto a «{datos.nombre_comparacion}»", est["seccion"]),
+                     _p("Porcentajes sobre las personas que responden en cada encuesta (n = número de personas). "
+                        "Las diferencias de porcentaje se dan en puntos.", est["nota"]), Spacer(1, 2 * mm), te]
     if t.get("conclusiones"):
         historia += [_p("Conclusiones", est["seccion"])]
         for linea in t["conclusiones"].splitlines():

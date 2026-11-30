@@ -24,6 +24,8 @@ from encuestas_omr.exportar import exportar_excel  # noqa: E402
 from encuestas_omr.formulario_pdf import generar_pdf  # noqa: E402
 from encuestas_omr.importar import desde_docx  # noqa: E402
 from encuestas_omr.informe_pdf import generar_informe  # noqa: E402
+from encuestas_omr.informe_word import generar_informe_word  # noqa: E402
+from encuestas_omr import mantenimiento  # noqa: E402
 from encuestas_omr.proceso import procesar_lote  # noqa: E402
 from encuestas_omr.resultados import consolidar  # noqa: E402
 
@@ -64,6 +66,12 @@ with tempfile.TemporaryDirectory(prefix="prueba_ñ_") as tmp:
     informe = generar_informe(alm, eid, tmp / "informe.pdf")
     excel = exportar_excel(alm, eid, tmp / "resultados.xlsx")
     assert informe.stat().st_size > 20_000 and excel.stat().st_size > 5_000
+    word = generar_informe_word(alm, eid, tmp / "informe.docx")
+    assert word.stat().st_size > 20_000
+    copia = mantenimiento.hacer_copia(alm.raiz)
+    assert copia.stat().st_size > 10_000
+    nuevo, _ = alm.importar_paquete(alm.exportar_paquete(eid))
+    assert alm.huellas(nuevo) == alm.huellas(eid)
 
     import docx
 
@@ -76,4 +84,5 @@ with tempfile.TemporaryDirectory(prefix="prueba_ñ_") as tmp:
     doc.save(buf)
     assert desde_docx(buf.getvalue()).preguntas[0].opciones == ["Sí", "No"]
 
-print("PRUEBA DEL PAQUETE CORRECTA: lectura, informe, Excel e importación de Word funcionan.")
+print("PRUEBA DEL PAQUETE CORRECTA: lectura, informes PDF y Word, Excel, copias de seguridad, paquetes e "
+      "importación de Word funcionan.")

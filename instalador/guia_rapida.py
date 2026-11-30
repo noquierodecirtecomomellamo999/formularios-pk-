@@ -192,11 +192,15 @@ def contenido():
         "personas que responden; con menos de 10 respuestas se avisa de que hay que tomarlos con cautela.",
         "Puedes elegir el tipo de gráfico (quesito o barras) y qué respuestas cuentan como <b>favorables</b> "
         "(por ejemplo, «Muy bien» y «Bien»).",
+        "<b>Ver solo un grupo de personas</b> (por ejemplo, solo mujeres o mayores de 65) y la pestaña <b>Por "
+        "grupos</b> permiten comparar grupos. <b>Comparar con otra encuesta</b> pone al lado el resultado del año "
+        "anterior (o de otro programa) y la diferencia.",
     ]), captura("6_resultados.jpg", 135)]))
     h.append(KeepTogether([*vinetas([
         "En la pestaña <b>Informe y exportación</b> escribe la introducción, revisa las conclusiones (salen "
         "propuestas solas) y el texto final con el lugar y la fecha. Pulsa <b>Generar informe PDF</b> y luego "
-        "<b>Descargar</b>. Con <b>Exportar a Excel</b> tienes todas las respuestas en una hoja de cálculo.",
+        "<b>Descargar</b>. <b>Informe en Word</b> da el mismo informe para retocarlo. Con <b>Exportar a Excel</b> "
+        "tienes todas las respuestas en una hoja de cálculo.",
     ]), captura("7_informe.jpg", 135)]))
 
     # 4. Datos
@@ -206,8 +210,12 @@ def contenido():
         "Todo se guarda en la carpeta <b>Documentos › Encuestas CIRENC</b>: encuestas, hojas escaneadas, "
         "revisiones e informes.",
         "Con el botón <b>«Abrir la carpeta de datos»</b> (a la izquierda) se abre esa carpeta.",
-        "<b>Copia de seguridad</b>: copia de vez en cuando esa carpeta entera a un USB o a la nube. Para pasar "
-        "las encuestas a otro ordenador, copia la carpeta en el mismo sitio del otro ordenador.",
+        "<b>Copias de seguridad</b>: el programa hace una copia sola cada semana (botón <b>Copias de seguridad</b> "
+        "a la izquierda). Aun así, copia de vez en cuando la carpeta entera a un USB o a la nube.",
+        "<b>Trabajar entre dos ordenadores</b>: con <b>Cambiar la carpeta de datos</b> elegid las dos la misma "
+        "carpeta de OneDrive o Google Drive. O, en <b>Diseñar encuesta</b>, usad <b>Pasar a otro ordenador</b> "
+        "para llevar una encuesta en un archivo .zip.",
+        "Si hay una <b>versión nueva</b> del programa, sale un aviso a la izquierda con el enlace para descargarla.",
     ])
 
     # 5. Problemas

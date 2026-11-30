@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import sys
+import threading
+from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -61,6 +64,10 @@ def encuesta_activa() -> tuple[Almacen, str, Encuesta] | None:
     if not eid or not alm.existe(eid):
         st.info("Primero crea o elige una encuesta en el menú de la izquierda.")
         return None
+    otros = alm.marcar_en_uso(eid)
+    if otros:
+        st.warning(f"Esta encuesta se está usando ahora también en otro ordenador ({', '.join(otros)}). Si las "
+                   "dos cambiáis cosas a la vez, se puede perder trabajo: mejor turnarse.", icon="👥")
     return alm, eid, alm.cargar(eid)
 
 
@@ -146,3 +153,106 @@ def pagina_escaneada(ruta: Path, titulo: str, clave: str, ancho: int = 240, cont
     c.image(datos, width=ancho, caption=titulo)
     if c.button("🔍 Ver entera", key=f"ver:{clave}"):
         _dialogo_pagina(str(ruta), titulo)
+
+
+# --------------------------------------------------------------------------- tareas de fondo
+_estado_fondo: dict = {}  # resultados de las tareas de fondo (una vez por cada arranque del programa)
+
+
+def tareas_de_fondo() -> None:
+    """Al arrancar: copia de seguridad si toca y consulta de versiones nuevas, sin hacer esperar."""
+    if _estado_fondo.get("lanzadas"):
+        return
+    _estado_fondo["lanzadas"] = True
+    from encuestas_omr import mantenimiento
+
+    raiz = almacen().raiz
+
+    def copia():
+        try:
+            if mantenimiento.copia_necesaria(raiz):
+                _estado_fondo["copia"] = mantenimiento.hacer_copia(raiz)
+        except Exception as e:  # sin espacio en disco, permisos…: se avisa, pero no se para el programa
+            _estado_fondo["error_copia"] = str(e)
+
+    def version():
+        _estado_fondo["version"] = mantenimiento.version_publicada()
+
+    threading.Thread(target=copia, daemon=True).start()
+    if not os.environ.get("ENCUESTAS_OMR_SIN_INTERNET"):
+        threading.Thread(target=version, daemon=True).start()
+
+
+def version_nueva() -> str | None:
+    from encuestas_omr import mantenimiento
+
+    v = _estado_fondo.get("version")
+    return v if v and mantenimiento.es_mas_nueva(v) else None
+
+
+def panel_copias() -> None:
+    from encuestas_omr import mantenimiento
+
+    raiz = almacen().raiz
+    with st.popover("💾 Copias de seguridad", width="stretch"):
+        hechas = mantenimiento.copias(raiz)
+        if hechas:
+            fecha = datetime.fromtimestamp(hechas[-1].stat().st_mtime)
+            st.caption(f"Última copia: **{fecha:%d/%m/%Y %H:%M}** ({len(hechas)} guardadas).")
+        else:
+            st.caption("Todavía no hay ninguna copia.")
+        st.caption(f"El programa hace una copia sola cada {mantenimiento.DIAS_ENTRE_COPIAS} días si ha habido "
+                   f"cambios, y guarda las {mantenimiento.COPIAS_A_CONSERVAR} últimas en la carpeta "
+                   f"«{mantenimiento.CARPETA_COPIAS}». Para protegerte de una avería del ordenador, copia de vez "
+                   "en cuando esa carpeta a un USB o a la nube.")
+        if _estado_fondo.get("error_copia"):
+            st.warning(f"La última copia automática no se ha podido hacer: {_estado_fondo['error_copia']}")
+        if st.button("Hacer una copia ahora", width="stretch"):
+            with st.spinner("Haciendo la copia…"):
+                ruta = mantenimiento.hacer_copia(raiz)
+            st.success(f"Copia guardada: {ruta.name}")
+        if os.name == "nt" and (raiz / mantenimiento.CARPETA_COPIAS).exists():
+            st.button("📂 Abrir la carpeta de copias", width="stretch",
+                      on_click=lambda: os.startfile(raiz / mantenimiento.CARPETA_COPIAS))
+
+
+def panel_carpeta_datos() -> None:
+    """Elegir la carpeta de datos (por ejemplo, una carpeta compartida en OneDrive para trabajar entre dos)."""
+    from encuestas_omr import almacen as mod
+
+    actual = almacen().raiz
+    mensaje = st.session_state.pop("_aviso_carpeta", None)
+    if mensaje:
+        st.success(mensaje)
+    with st.popover("📁 Cambiar la carpeta de datos", width="stretch"):
+        if os.environ.get("ENCUESTAS_OMR_DATOS"):
+            st.caption("La carpeta de datos está fijada con la variable de entorno ENCUESTAS_OMR_DATOS.")
+            return
+        st.markdown("**Trabajar entre dos ordenadores**")
+        st.caption("Elegid en los dos ordenadores la misma carpeta compartida (OneDrive, Google Drive o una carpeta "
+                   "de red). Así las dos veis las mismas encuestas, y cualquiera puede imprimir, leer las hojas o "
+                   "hacer el informe.")
+        for k, (nombre, ruta) in enumerate(mod.sugerencias_carpeta()):
+            st.button(f"Usar {nombre}", key=f"cd_sug_{k}", width="stretch",
+                      on_click=lambda r=ruta: st.session_state.update(cd_ruta=str(r)))
+        ruta = st.text_input("Carpeta", key="cd_ruta", placeholder="C:\\Users\\…\\OneDrive\\Encuestas CIRENC",
+                             help="Copia la ruta desde la barra de direcciones del Explorador de archivos.")
+        copiar = st.checkbox("Si la carpeta está vacía, copiar allí mis encuestas actuales", value=True,
+                             key="cd_copiar")
+        if st.button("Usar esta carpeta", type="primary", width="stretch", disabled=not (ruta or "").strip()):
+            try:
+                texto = mod.cambiar_carpeta_datos(Path(ruta.strip().strip('"')), actual, copiar)
+            except OSError as e:
+                st.error(f"No se puede usar esa carpeta: {e}")
+            else:
+                almacen.clear()
+                st.session_state["_aviso_carpeta"] = texto
+                st.rerun()
+        st.caption("⚠️ No trabajéis a la vez en la misma encuesta: si el programa ve que otro ordenador la está "
+                   "usando, avisa.")
+        if mod.leer_config().get("carpeta_datos"):
+            if st.button("Volver a la carpeta de siempre (Documentos)", width="stretch"):
+                mod.guardar_config({"carpeta_datos": None})
+                almacen.clear()
+                st.session_state["_aviso_carpeta"] = "Se vuelve a usar la carpeta de siempre."
+                st.rerun()

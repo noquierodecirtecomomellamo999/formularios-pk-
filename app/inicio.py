@@ -16,6 +16,7 @@ import streamlit as st  # noqa: E402
 
 import comun  # noqa: E402
 import pag_disenar  # noqa: E402
+from encuestas_omr import __version__, mantenimiento  # noqa: E402
 import pag_imprimir  # noqa: E402
 import pag_leer  # noqa: E402
 import pag_portada  # noqa: E402
@@ -52,6 +53,8 @@ paginas = [
 nav = st.navigation(paginas)
 comun.PAGINAS = {p.url_path: p for p in paginas}
 
+comun.tareas_de_fondo()
+
 with st.sidebar:
     comun.selector_encuesta()
     st.divider()
@@ -60,8 +63,15 @@ with st.sidebar:
     if os.name == "nt":
         st.button("📂 Abrir la carpeta de datos", on_click=lambda: os.startfile(raiz_datos), width="stretch",
                   help="Para hacer copias de seguridad basta con copiar esta carpeta.")
+    comun.panel_carpeta_datos()
+    comun.panel_copias()
+    nueva = comun.version_nueva()
+    if nueva:
+        st.info(f"Hay una versión nueva del programa: **{nueva}** (tienes la {__version__}).")
+        st.link_button("⬇️ Descargar la versión nueva", mantenimiento.URL_DESCARGA, width="stretch")
     with st.popover("⏻ Cerrar el programa", width="stretch"):
         st.caption("Todo lo que has hecho ya está guardado.")
         st.button("Cerrar ahora", type="primary", width="stretch",
                   on_click=lambda: st.session_state.update(_cerrar=True))
+    st.caption(f"Versión {__version__}")
 nav.run()

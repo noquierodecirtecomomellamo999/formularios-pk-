@@ -1,0 +1,716 @@
+[
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p1",
+  "pregunta": "1. ¿Qué tan satisfecho/a está con los servicios generales que ofrece…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Satisfecho/a»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f1",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Fisioterapia»",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«4»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f2",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Logopedia»",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«1»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f3",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Terapia ocupacional»",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«3»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f4",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Psicología»",
+  "marcar": [
+   4
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«5»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f5",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Trabajo social»",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«2»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f6",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Atención médica»",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«4»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p2_f7",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Transporte adaptado»",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«1»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p3",
+  "pregunta": "3. ¿Considera que su carga emocional y física ha disminuido desde qu…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Sí, en algo»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 0,
+  "clave": "p4",
+  "pregunta": "4. ¿Le parece que los horarios y tiempos de atención en el centro so…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«En parte»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p5",
+  "pregunta": "5. ¿Percibe que su familiar está mejorando en su bienestar y autonom…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Ha mejorado un poco»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p6",
+  "pregunta": "6. ¿Cómo calificaría la comunicación del equipo del centro con usted…",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Insuficiente»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p7",
+  "pregunta": "7. ¿Tiene más información sobre la enfermedad de su familiar y de có…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Igual»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p8",
+  "pregunta": "8. ¿Hay algún servicio adicional o mejora que le gustaría que incluy…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p9",
+  "pregunta": "9. ¿Ha participado en las charlas de formación que ofrece el centro?",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p10",
+  "pregunta": "10. ¿Le han resultado interesantes estas formaciones? ¿Considera que…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Igual, eran cosas que ya sabía»"
+ },
+ {
+  "hoja": 9001,
+  "indice": 1,
+  "clave": "p11",
+  "pregunta": "11. ¿Le gustaría tratar algún tema en particular en las formaciones…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "boligrafo",
+  "como": "X con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p1",
+  "pregunta": "1. ¿Qué tan satisfecho/a está con los servicios generales que ofrece…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«Neutral»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f1",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Fisioterapia»",
+  "marcar": [
+   4
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«5»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f2",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Logopedia»",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«2»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f3",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Terapia ocupacional»",
+  "marcar": [],
+  "rellenar": [],
+  "estilo": "blanco",
+  "como": "Dejar la pregunta en blanco",
+  "esperado": "ok",
+  "marcar_txt": "—"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f4",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Psicología»",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«1»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f5",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Trabajo social»",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«3»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f6",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Atención médica»",
+  "marcar": [
+   4
+  ],
+  "rellenar": [],
+  "estilo": "lapiz_claro",
+  "como": "X con lápiz, muy suave (apretando poco)",
+  "esperado": "ok",
+  "marcar_txt": "«5»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p2_f7",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Transporte adaptado»",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«2»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p3",
+  "pregunta": "3. ¿Considera que su carga emocional y física ha disminuido desde qu…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«No ha cambiado»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 0,
+  "clave": "p4",
+  "pregunta": "4. ¿Le parece que los horarios y tiempos de atención en el centro so…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "tick_lapiz",
+  "como": "✓ (visto bueno) con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p5",
+  "pregunta": "5. ¿Percibe que su familiar está mejorando en su bienestar y autonom…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«No ha notado cambios»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p6",
+  "pregunta": "6. ¿Cómo calificaría la comunicación del equipo del centro con usted…",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«Excelente»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p7",
+  "pregunta": "7. ¿Tiene más información sobre la enfermedad de su familiar y de có…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p8",
+  "pregunta": "8. ¿Hay algún servicio adicional o mejora que le gustaría que incluy…",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«Sí (por favor, especifique):»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p9",
+  "pregunta": "9. ¿Ha participado en las charlas de formación que ofrece el centro?",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«Sí»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p10",
+  "pregunta": "10. ¿Le han resultado interesantes estas formaciones? ¿Considera que…",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«No, no me ha resultado nada interesante»"
+ },
+ {
+  "hoja": 9002,
+  "indice": 1,
+  "clave": "p11",
+  "pregunta": "11. ¿Le gustaría tratar algún tema en particular en las formaciones…",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "lapiz",
+  "como": "X con lápiz",
+  "esperado": "ok",
+  "marcar_txt": "«Sí, ¿cuál?:»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p1",
+  "pregunta": "1. ¿Qué tan satisfecho/a está con los servicios generales que ofrece…",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "tick",
+  "como": "✓ (visto bueno) con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Insatisfecho/a»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f1",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Fisioterapia»",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "x_pequena",
+  "como": "X pequeña, en el centro de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«1»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f2",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Logopedia»",
+  "marcar": [
+   2
+  ],
+  "rellenar": [],
+  "estilo": "x_grande",
+  "como": "X grande, que se sale un poco de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«3»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f3",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Terapia ocupacional»",
+  "marcar": [
+   4
+  ],
+  "rellenar": [
+   0
+  ],
+  "estilo": "correccion",
+  "como": "Rellenar entera la casilla «1» (como si fuera un error) y marcar con X «5»",
+  "esperado": "ok",
+  "marcar_txt": "«5»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f4",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Psicología»",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "circulo",
+  "como": "Rodear la casilla con un círculo, sin hacer X",
+  "esperado": "duda_o_ok",
+  "marcar_txt": "«2»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f5",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Trabajo social»",
+  "marcar": [
+   3,
+   4
+  ],
+  "rellenar": [],
+  "estilo": "dos",
+  "como": "Marcar con X dos casillas: «4» y «5»",
+  "esperado": "duda",
+  "marcar_txt": "«4» y «5»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f6",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Atención médica»",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "raya",
+  "como": "Una raya inclinada (/) dentro de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«1»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p2_f7",
+  "pregunta": "2. Califique su satisfacción con los siguientes servicios (1 = muy i… → fila «Transporte adaptado»",
+  "marcar": [],
+  "rellenar": [],
+  "estilo": "blanco",
+  "como": "Dejar la pregunta en blanco",
+  "esperado": "ok",
+  "marcar_txt": "—"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p3",
+  "pregunta": "3. ¿Considera que su carga emocional y física ha disminuido desde qu…",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "tick",
+  "como": "✓ (visto bueno) con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«Ha aumentado»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 0,
+  "clave": "p4",
+  "pregunta": "4. ¿Le parece que los horarios y tiempos de atención en el centro so…",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "x_pequena",
+  "como": "X pequeña, en el centro de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«Sí»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p5",
+  "pregunta": "5. ¿Percibe que su familiar está mejorando en su bienestar y autonom…",
+  "marcar": [
+   3
+  ],
+  "rellenar": [],
+  "estilo": "x_grande",
+  "como": "X grande, que se sale un poco de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«Ha empeorado»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p6",
+  "pregunta": "6. ¿Cómo calificaría la comunicación del equipo del centro con usted…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [
+   2
+  ],
+  "estilo": "correccion",
+  "como": "Rellenar entera la casilla «Regular» (como si fuera un error) y marcar con X «Buena»",
+  "esperado": "ok",
+  "marcar_txt": "«Buena»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p7",
+  "pregunta": "7. ¿Tiene más información sobre la enfermedad de su familiar y de có…",
+  "marcar": [
+   0
+  ],
+  "rellenar": [],
+  "estilo": "circulo",
+  "como": "Rodear la casilla con un círculo, sin hacer X",
+  "esperado": "duda_o_ok",
+  "marcar_txt": "«Sí»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p8",
+  "pregunta": "8. ¿Hay algún servicio adicional o mejora que le gustaría que incluy…",
+  "marcar": [
+   1,
+   0
+  ],
+  "rellenar": [],
+  "estilo": "dos",
+  "como": "Marcar con X dos casillas: «No» y «Sí (por favor, especifique):»",
+  "esperado": "duda",
+  "marcar_txt": "«No» y «Sí (por favor, especifique):»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p9",
+  "pregunta": "9. ¿Ha participado en las charlas de formación que ofrece el centro?",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "raya",
+  "como": "Una raya inclinada (/) dentro de la casilla",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p10",
+  "pregunta": "10. ¿Le han resultado interesantes estas formaciones? ¿Considera que…",
+  "marcar": [],
+  "rellenar": [],
+  "estilo": "blanco",
+  "como": "Dejar la pregunta en blanco",
+  "esperado": "ok",
+  "marcar_txt": "—"
+ },
+ {
+  "hoja": 9003,
+  "indice": 1,
+  "clave": "p11",
+  "pregunta": "11. ¿Le gustaría tratar algún tema en particular en las formaciones…",
+  "marcar": [
+   1
+  ],
+  "rellenar": [],
+  "estilo": "tick",
+  "como": "✓ (visto bueno) con bolígrafo",
+  "esperado": "ok",
+  "marcar_txt": "«No»"
+ }
+]

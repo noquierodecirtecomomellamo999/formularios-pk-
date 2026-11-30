@@ -9,8 +9,9 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .almacen import Almacen
-from .analisis import resumir, texto_base
-from .resultados import consolidar
+from .analisis import texto_base
+from .grupos import Filtro
+from .informe_datos import preparar
 
 
 def tabla_respuestas(enc, cons) -> pd.DataFrame:
@@ -20,7 +21,8 @@ def tabla_respuestas(enc, cons) -> pd.DataFrame:
         fila = {
             "Cuestionario": c.id,
             "Nº impreso": c.hoja or "",
-            "Incluido": "No (descartado)" if c.id in cons.descartados else "Sí",
+            "Incluido": ("No (descartado)" if c.id in cons.descartados else
+                         "No (fuera del grupo)" if c.id in cons.fuera_de_grupo else "Sí"),
             "Páginas que faltan": ", ".join(str(i + 1) for i in c.faltan),
         }
         resp = cons.respuestas[c.id]
@@ -93,13 +95,13 @@ def _formatear(hoja, ancho_max: int = 60) -> None:
     hoja.freeze_panes = "B2"
 
 
-def exportar_excel(almacen: Almacen, encuesta_id: str, destino: Path) -> Path:
-    enc = almacen.cargar(encuesta_id)
-    cons = consolidar(almacen, encuesta_id, enc)
-    resumenes = resumir(enc, cons)
+def exportar_excel(almacen: Almacen, encuesta_id: str, destino: Path, filtro: Filtro | None = None) -> Path:
+    datos = preparar(almacen, encuesta_id, filtro=filtro)
+    enc, cons, resumenes = datos.enc, datos.cons, datos.resumenes
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     with pd.ExcelWriter(destino, engine="openpyxl") as w:
+        pd.DataFrame(datos.ficha, columns=["Dato", "Valor"]).to_excel(w, sheet_name="Ficha", index=False)
         tabla_resumen(resumenes).to_excel(w, sheet_name="Resumen", index=False)
         tabla_respuestas(enc, cons).to_excel(w, sheet_name="Respuestas", index=False)
         errores = pd.DataFrame([{"Lote": r.lote, "Página": r.resultado.origen, "Problema": r.resultado.error}
@@ -109,6 +111,10 @@ def exportar_excel(almacen: Almacen, encuesta_id: str, destino: Path) -> Path:
             errores.to_excel(w, sheet_name="Páginas no leídas", index=False)
         if not avisos.empty:
             avisos.to_excel(w, sheet_name="Avisos", index=False)
+        evolucion = datos.evolucion()
+        if evolucion:
+            pd.DataFrame(evolucion, columns=["Pregunta", "Qué se compara", "Ahora", datos.nombre_comparacion,
+                                             "Diferencia"]).to_excel(w, sheet_name="Comparación", index=False)
         for nombre in w.sheets:
             _formatear(w.sheets[nombre], 70 if nombre == "Resumen" else 40)
     return destino

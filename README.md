@@ -81,6 +81,7 @@ En el menú de la izquierda eliges la **encuesta de trabajo** y vas por los paso
 **Botones de la parte de arriba**
 - **Importar de Word**: sube el `.docx` del cuestionario y el programa reconoce las preguntas, las opciones y las tablas 0–10. Después solo hay que revisarlo.
 - **Duplicar**: para repetir la encuesta otro año o en otro programa sin volver a escribirla.
+- **Pasar a otro ordenador**: guarda la encuesta completa en un `.zip` y la importa en otro ordenador. El `.zip` lleva las versiones impresas y, si se quiere, los escaneos y resultados. Así el otro ordenador puede leer las hojas impresas en el primero.
 
 **Otras pestañas**
 - En «Título, cabecera y logos» se ponen los datos de la organización y los logos.
@@ -134,15 +135,25 @@ Para cada pregunta se muestra:
 - cuántas personas responden y sobre cuántas se calculan los porcentajes. Si responden menos de 10, se avisa: con 3 personas, cada una es un 33 %;
 - el gráfico: automático, quesito, barras verticales u horizontales. En las tablas de valoración, el reparto de puntuaciones de cada aspecto;
 - la tabla «Respuesta · Personas · Porcentaje», con el total que responde y las respuestas en blanco aparte;
-- la frase de **Resultado**, que puedes editar. Por ejemplo: «El 88 % elige «Muy positivo» o «Bastante positivo». Un 8 % «Regular» y un 4 % «Negativo».»
+- la frase de **Resultado**, que puedes editar. Por ejemplo: «De las 25 personas que responden, el 88 % (22) elige «Muy positivo» o «Bastante positivo». Un 8 % (2) «Regular» y un 4 % (1) «Negativo».»
 
 En las escalas salen la media, la mediana y el % que puntúa 8 o más; el umbral se puede cambiar.
 
 **Respuestas favorables.** Marca qué respuestas son «favorables» para que la frase de resumen las sume.
 
+**Ver solo un grupo de personas.** Por ejemplo, solo las mujeres o solo los mayores de 65, según lo que hayan respondido en una pregunta del propio cuestionario. El informe y el Excel también se hacen solo con ese grupo.
+
+**Pestaña «Por grupos».** Pone el resultado de cada grupo en columnas, una al lado de otra, con cuántas personas hay en cada grupo. Se puede descargar en Excel.
+
+**Comparar con otra encuesta.** Por ejemplo, con la del año anterior (hecha con «Duplicar») o con otro programa.
+- Las preguntas se emparejan por su texto y sus opciones.
+- En cada pregunta sale el resultado de las dos encuestas y la diferencia en puntos: «sube del 76 % al 82 % (+6 puntos)».
+- El informe añade una tabla de **evolución** con todas las preguntas.
+- Solo se puede comparar con encuestas leídas con este programa.
+
 **En la pestaña «Informe y exportación»**
 - Edita el título, la introducción, las conclusiones (salen propuestas automáticamente) y el texto final (lugar, fecha, firma).
-- Genera el **informe PDF** y el **Excel**.
+- Genera el **informe PDF**, el **informe en Word** (el mismo contenido, para retocarlo a vuestro gusto) y el **Excel**.
 
 El informe empieza con un apartado **«Cómo leer este informe»**, que explica cómo se calcula cada dato.
 
@@ -166,11 +177,18 @@ En Windows, todo se guarda en **Documentos › Encuestas CIRENC**:
 
 En el programa, el botón «Abrir la carpeta de datos» la abre.
 
-- **Copia de seguridad**: basta con copiar esa carpeta.
+- **Copias de seguridad automáticas**: cada 7 días, si ha habido cambios, el programa guarda una copia de toda la carpeta en `copias_de_seguridad`. Conserva las 3 últimas. Desde el menú de la izquierda se puede hacer una copia en cualquier momento. Para protegerte de una avería del ordenador, copia de vez en cuando esa carpeta a un USB o a la nube.
 - **Actualizar o desinstalar el programa no la borra.**
-- Las encuestas borradas van a la subcarpeta `papelera`.
+- Las encuestas y los lotes de escaneos borrados van a la subcarpeta `papelera`. No se pierden: se pueden recuperar copiándolos de vuelta.
 
-Se puede usar otra carpeta con la variable de entorno `ENCUESTAS_OMR_DATOS`.
+**Trabajar entre dos ordenadores.** En el menú de la izquierda, «Cambiar la carpeta de datos» permite elegir una carpeta compartida: OneDrive, Google Drive o una carpeta de red.
+- Si la carpeta está vacía, el programa copia allí las encuestas.
+- En el segundo ordenador se elige la misma carpeta y se usa tal cual.
+- Si dos ordenadores abren a la vez la misma encuesta, el programa avisa, para no pisarse el trabajo.
+
+También se puede fijar la carpeta con la variable de entorno `ENCUESTAS_OMR_DATOS`.
+
+**Versiones nuevas.** Si hay internet, el programa avisa en el menú de la izquierda cuando hay una versión nueva y da el enlace para descargarla.
 
 ## Cómo funciona la lectura
 
@@ -208,6 +226,7 @@ python -m streamlit run app/inicio.py                  # la aplicación
 | `lanzador.py` | Abre el programa (lo usan el icono del escritorio y `iniciar.bat`) |
 | `instalador/` | Construcción del instalador de Windows, prueba del paquete y guía rápida |
 | `tests/` | Pruebas (con un simulador que rellena y «escanea» hojas) |
+| `herramientas/calibracion.py` | Prueba de lectura con escaneos reales: genera hojas con instrucciones de qué marcar y mide cómo se leen |
 | `third_party/OMRChecker/` | Copia sin modificar de OMRChecker (licencia MIT) |
 
 **Código de terceros**

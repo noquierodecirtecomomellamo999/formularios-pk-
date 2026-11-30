@@ -216,10 +216,25 @@ def texto_base(r: ResumenPregunta) -> str:
     return ""
 
 
-def aviso_pocas(r: ResumenPregunta) -> str:
-    """Advertencia cuando hay tan pocas respuestas que cada persona cambia mucho los porcentajes."""
+def aviso_pocas_global(n_cuestionarios: int) -> str:
+    """Advertencia general cuando la encuesta entera tiene pocos cuestionarios (en vez de repetirla en
+    cada pregunta)."""
+    if not 0 < n_cuestionarios < POCAS_RESPUESTAS:
+        return ""
+    quien = "solo hay un cuestionario" if n_cuestionarios == 1 else f"solo hay {n_cuestionarios} cuestionarios"
+    return (f"Pocas respuestas: {quien}. Cada persona supone un {pct(100 / n_cuestionarios)} o más, así que "
+            "los porcentajes pueden cambiar mucho con unas pocas respuestas más. Conviene leerlos con cautela.")
+
+
+def aviso_pocas(r: ResumenPregunta, n_cuestionarios: int | None = None) -> str:
+    """Advertencia cuando hay tan pocas respuestas que cada persona cambia mucho los porcentajes.
+
+    Si se da ``n_cuestionarios`` y la encuesta entera tiene pocos, no se repite en cada pregunta (ya lo dice
+    :func:`aviso_pocas_global`)."""
     e = r.elemento
     if e.tipo in ("abierta", "numero"):
+        return ""
+    if n_cuestionarios is not None and n_cuestionarios < POCAS_RESPUESTAS:
         return ""
     n = max((f.n for f in r.filas), default=0) if e.tipo == "escala" else r.n_validas
     if not 0 < n < POCAS_RESPUESTAS:

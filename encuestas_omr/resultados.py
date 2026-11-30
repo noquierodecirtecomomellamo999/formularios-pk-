@@ -105,10 +105,16 @@ class Consolidado:
     textos: list[ItemRevision]
     descartados: list[str]
     en_blanco: list[RefPagina] = field(default_factory=list)
+    fuera_de_grupo: list[str] = field(default_factory=list)  # al ver solo un grupo (ver grupos.py)
+    grupo: str = ""  # descripción del grupo que se está viendo ("" = todas las personas)
 
     @property
     def validos(self) -> list[Cuestionario]:
-        return [c for c in self.cuestionarios if c.id not in self.descartados]
+        return [c for c in self.cuestionarios if c.id not in self.descartados and c.id not in self.fuera_de_grupo]
+
+    @property
+    def n_descartados(self) -> int:
+        return len({c.id for c in self.cuestionarios} & set(self.descartados))
 
     @property
     def dudas_pendientes(self) -> list[ItemRevision]:

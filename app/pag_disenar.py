@@ -175,6 +175,40 @@ def _dialogo_importar(eid):
         st.rerun()
 
 
+@st.dialog("Pasar una encuesta a otro ordenador", width="large")
+def _dialogo_paquete(eid):
+    alm = comun.almacen()
+    st.caption("Sirve para llevar una encuesta a otro ordenador (por correo o con un USB) sin compartir carpeta. "
+               "El paquete incluye las versiones impresas, así que el otro ordenador puede leer las hojas que se "
+               "imprimieron aquí.")
+    if eid and alm.existe(eid):
+        st.markdown("**Exportar la encuesta de trabajo**")
+        con_escaneos = st.checkbox("Incluir los escaneos, las revisiones y los informes", value=True,
+                                   help="Sin ellos el archivo pesa mucho menos; con ellos, el otro ordenador tiene "
+                                        "también los resultados.")
+        if st.button("Preparar el archivo", type="primary"):
+            with st.spinner("Preparando…"):
+                st.session_state["_paquete"] = (eid, alm.exportar_paquete(eid, con_escaneos))
+        preparado = st.session_state.get("_paquete")
+        if preparado and preparado[0] == eid:
+            st.download_button(f"⬇️ Descargar {eid}.zip ({len(preparado[1]) / 1e6:.1f} MB)", preparado[1],
+                               file_name=f"{eid}.zip", mime="application/zip")
+        st.divider()
+    st.markdown("**Importar una encuesta (.zip exportado desde otro ordenador)**")
+    subido = st.file_uploader("Archivo .zip", type=["zip"], key="paquete_up")
+    if subido is not None and st.button("Importar"):
+        try:
+            nuevo, copia = alm.importar_paquete(subido.getvalue())
+        except Exception as e:  # zip dañado o que no es de este programa
+            st.error(f"No se puede importar ese archivo: {e}")
+            return
+        if copia:
+            st.session_state["_aviso_importada"] = ("Ya había una encuesta con ese nombre: se ha importado como una "
+                                                    "copia aparte, para no mezclar datos.")
+        comun.seleccionar(nuevo)
+        st.rerun()
+
+
 @st.dialog("Borrar encuesta")
 def _dialogo_borrar(eid):
     alm = comun.almacen()
@@ -262,6 +296,11 @@ def pagina():
         _dialogo_nueva(eid)
     if c[1].button("📥 Importar de Word", width="stretch"):
         _dialogo_importar(eid)
+    if c[3].button("📦 Pasar a otro ordenador", width="stretch"):
+        _dialogo_paquete(eid)
+    aviso = st.session_state.pop("_aviso_importada", None)
+    if aviso:
+        st.info(aviso)
     if not eid or not alm.existe(eid):
         st.info("No hay ninguna encuesta. Crea una nueva o impórtala de un documento de Word.")
         return
